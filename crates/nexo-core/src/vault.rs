@@ -326,10 +326,16 @@ impl Vault {
         Ok(self.storage.list_peers()?)
     }
 
-    pub fn add_or_update_peer(&self, node_id: String, name: String) -> Result<TrustedPeer, VaultError> {
+    pub fn add_or_update_peer(
+        &self,
+        node_id: String,
+        name: String,
+        endpoint_addr_json: String,
+    ) -> Result<TrustedPeer, VaultError> {
         let peer = TrustedPeer {
             node_id,
             name,
+            endpoint_addr_json,
             added_at: now_ms(),
             last_sync_at: None,
         };

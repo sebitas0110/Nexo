@@ -63,6 +63,8 @@ pub enum SyncMessage {
     Hello {
         vault_id: String,
         device_name: String,
+        #[serde(default)]
+        endpoint_addr_json: String,
         version_vector: Vec<u8>,
     },
     /// Step 2: Responder sends its VersionVector + encrypted CRDT delta/snapshot for Initiator.

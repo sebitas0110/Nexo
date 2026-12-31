@@ -122,6 +122,7 @@ impl P2pNode {
                     if let Ok(SyncMessage::Hello {
                         vault_id: remote_vault_id,
                         device_name: remote_name,
+                        endpoint_addr_json: remote_addr_json,
                         version_vector: remote_vv,
                     }) = read_frame(&mut recv).await
                     {
@@ -183,6 +184,7 @@ impl P2pNode {
                                                 let _ = vault.add_or_update_peer(
                                                     peer_id.clone(),
                                                     remote_name,
+                                                    remote_addr_json,
                                                 );
                                                 let _ = vault.mark_peer_synced(&peer_id);
                                                 on_synced();
@@ -221,8 +223,17 @@ impl P2pNode {
                 remote: ticket.vault_id.clone(),
             });
         }
+        self.sync_with_addr_json(&ticket.endpoint_addr_json, vault)
+            .await
+    }
 
-        let addr: EndpointAddr = serde_json::from_str(&ticket.endpoint_addr_json)
+    /// Connect to an already-trusted peer by its stored `EndpointAddr` JSON and sync deltas.
+    pub async fn sync_with_addr_json(
+        &self,
+        endpoint_addr_json: &str,
+        vault: &mut Vault,
+    ) -> Result<SyncResult, SyncError> {
+        let addr: EndpointAddr = serde_json::from_str(endpoint_addr_json)
             .map_err(|e| SyncError::Iroh(e.to_string()))?;
         let peer_node_id = addr.id.to_string();
 
@@ -237,10 +248,13 @@ impl P2pNode {
             .await
             .map_err(|e| SyncError::Iroh(e.to_string()))?;
 
+        let my_addr_json = serde_json::to_string(&self.endpoint.addr()).unwrap_or_default();
+
         // 1. Send Hello with our current VersionVector
         let hello = SyncMessage::Hello {
             vault_id: vault.vault_id().to_string(),
             device_name: self.device_name.clone(),
+            endpoint_addr_json: my_addr_json,
             version_vector: vault.export_version_vector(),
         };
         write_frame(&mut send, &hello).await?;
@@ -278,7 +292,11 @@ impl P2pNode {
         // 4. Wait for atomic commit acknowledgement
         let res = match read_frame(&mut recv).await? {
             SyncMessage::Ack { ok: true, .. } => {
-                let _ = vault.add_or_update_peer(peer_node_id.clone(), peer_name.clone());
+                let _ = vault.add_or_update_peer(
+                    peer_node_id.clone(),
+                    peer_name.clone(),
+                    endpoint_addr_json.to_string(),
+                );
                 let _ = vault.mark_peer_synced(&peer_node_id);
                 Ok(SyncResult {
                     peer_node_id,
@@ -316,12 +334,15 @@ impl P2pNode {
             .await
             .map_err(|e| SyncError::Iroh(e.to_string()))?;
 
+        let my_addr_json = serde_json::to_string(&self.endpoint.addr()).unwrap_or_default();
+
         // Request full encrypted snapshot by sending empty version_vector
         write_frame(
             &mut send,
             &SyncMessage::Hello {
                 vault_id: ticket.vault_id.clone(),
                 device_name: self.device_name.clone(),
+                endpoint_addr_json: my_addr_json,
                 version_vector: Vec::new(),
             },
         )
@@ -363,7 +384,11 @@ impl P2pNode {
         let _ = read_frame(&mut recv).await;
         conn.close(0u32.into(), b"done");
 
-        let _ = vault.add_or_update_peer(peer_node_id.clone(), peer_name.clone());
+        let _ = vault.add_or_update_peer(
+            peer_node_id.clone(),
+            peer_name.clone(),
+            ticket.endpoint_addr_json.clone(),
+        );
         let _ = vault.mark_peer_synced(&peer_node_id);
 
         Ok((

@@ -49,6 +49,8 @@ pub struct UpdateEntry {
 pub struct TrustedPeer {
     pub node_id: String,
     pub name: String,
+    #[serde(default)]
+    pub endpoint_addr_json: String,
     pub added_at: i64,
     pub last_sync_at: Option<i64>,
 }

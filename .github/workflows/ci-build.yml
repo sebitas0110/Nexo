@@ -1,11 +1,15 @@
-name: CI & Build (Windows)
+name: CI & Release (Windows + Android)
 
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
     branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   test-core:
@@ -38,7 +42,7 @@ jobs:
         run: cargo test -p nexo-crypto -p nexo-core -p nexo-sync
 
   build-windows:
-    name: Build Windows Installer (.exe / .msi)
+    name: Build Windows Installer (.exe)
     needs: test-core
     runs-on: windows-latest
     env:
@@ -62,14 +66,120 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Build Nexo for Windows
-        run: npm run tauri build
+        run: npm run tauri build -- --bundles nsis
 
-      - name: Upload Windows installers
+      - name: Prepare Windows artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-artifacts | Out-Null
+          $exe = Get-ChildItem target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          if ($exe) { Copy-Item $exe.FullName release-artifacts/Nexo-windows-x64-setup.exe }
+
+      - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: nexo-windows-installers
-          path: |
-            target/release/bundle/nsis/*.exe
-            target/release/bundle/msi/*.msi
-            target/release/nexo-app.exe
-          if-no-files-found: warn
+          name: nexo-windows-installer
+          path: release-artifacts/Nexo-windows-x64-setup.exe
+
+  build-android:
+    name: Build Android APK (arm64)
+    needs: test-core
+    runs-on: ubuntu-latest
+    env:
+      CARGO_BUILD_JOBS: 4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK & Build-Tools
+        run: |
+          sdkmanager "ndk;27.2.12479018" "build-tools;35.0.0" "platforms;android-35"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> $GITHUB_ENV
+
+      - name: Setup Rust + Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Initialize Tauri Android project
+        run: npm run tauri android init -- --ci
+
+      - name: Build Android APK (arm64)
+        run: npm run tauri android build -- --apk --target aarch64
+
+      - name: Sign Android APK
+        run: |
+          mkdir -p release-artifacts
+          UNSIGNED_APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          echo "Found APK: $UNSIGNED_APK"
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > nexo.keystore
+            KEY_PASS="${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
+            KEY_ALIAS="${{ secrets.ANDROID_KEY_ALIAS }}"
+          else
+            keytool -genkeypair -v -keystore nexo.keystore -alias nexo \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass nexo123456 -keypass nexo123456 \
+              -dname "CN=Nexo, OU=OpenSource, O=Nexo, L=Internet, C=US"
+            KEY_PASS="nexo123456"
+            KEY_ALIAS="nexo"
+          fi
+          ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$ZIPALIGN" -p -f 4 "$UNSIGNED_APK" release-artifacts/aligned.apk
+          "$APKSIGNER" sign --ks nexo.keystore --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KEY_PASS" --key-pass "pass:$KEY_PASS" \
+            --out release-artifacts/Nexo-android-arm64.apk release-artifacts/aligned.apk
+          rm -f release-artifacts/aligned.apk nexo.keystore
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexo-android-apk
+          path: release-artifacts/Nexo-android-arm64.apk
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows installer
+        uses: actions/download-artifact@v4
+        with:
+          name: nexo-windows-installer
+          path: dist-release
+
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: nexo-android-apk
+          path: dist-release
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist-release/Nexo-android-arm64.apk
+            dist-release/Nexo-windows-x64-setup.exe

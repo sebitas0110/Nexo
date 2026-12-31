@@ -71,6 +71,52 @@ async fn ensure_p2p_started(
     Ok(node)
 }
 
+fn spawn_auto_sync_all_peers(
+    vault_slot: Arc<Mutex<Option<Vault>>>,
+    p2p_slot: Arc<Mutex<Option<Arc<P2pNode>>>>,
+    app: AppHandle,
+) {
+    tokio::spawn(async move {
+        let node = {
+            let guard = p2p_slot.lock().await;
+            guard.clone()
+        };
+        let Some(node) = node else {
+            return;
+        };
+
+        let peer_addrs: Vec<String> = {
+            let guard = vault_slot.lock().await;
+            match guard.as_ref() {
+                Some(v) => v
+                    .list_peers()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|p| p.endpoint_addr_json)
+                    .filter(|s| !s.is_empty())
+                    .collect(),
+                None => return,
+            }
+        };
+
+        let mut received_any = false;
+        for addr_json in peer_addrs {
+            let mut guard = vault_slot.lock().await;
+            let Some(vault) = guard.as_mut() else {
+                break;
+            };
+            if let Ok(res) = node.sync_with_addr_json(&addr_json, vault).await {
+                if res.bytes_received > 0 {
+                    received_any = true;
+                }
+            }
+        }
+        if received_any {
+            let _ = app.emit("vault-synced", ());
+        }
+    });
+}
+
 #[tauri::command]
 async fn get_vault_state(state: State<'_, AppState>) -> Result<VaultStateInfo, String> {
     let initialized = Vault::is_initialized(&state.vault_path).map_err(|e| e.to_string())?;
@@ -107,6 +153,7 @@ async fn create_vault(
     let summary = vault.summary().map_err(|e| e.to_string())?;
     *state.vault.lock().await = Some(vault);
     let _ = ensure_p2p_started(&state, &app).await;
+    spawn_auto_sync_all_peers(state.vault.clone(), state.p2p.clone(), app);
     Ok(summary)
 }
 
@@ -125,6 +172,7 @@ async fn unlock_vault(
     let summary = vault.summary().map_err(|e| e.to_string())?;
     *state.vault.lock().await = Some(vault);
     let _ = ensure_p2p_started(&state, &app).await;
+    spawn_auto_sync_all_peers(state.vault.clone(), state.p2p.clone(), app);
     Ok(summary)
 }
 
@@ -146,27 +194,76 @@ async fn list_entries(state: State<'_, AppState>) -> Result<Vec<VaultEntry>, Str
 async fn create_entry(
     entry: NewEntry,
     state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<VaultEntry, String> {
-    let mut guard = state.vault.lock().await;
-    let vault = guard.as_mut().ok_or("La bóveda está bloqueada")?;
-    vault.create_entry(entry).map_err(|e| e.to_string())
+    let created = {
+        let mut guard = state.vault.lock().await;
+        let vault = guard.as_mut().ok_or("La bóveda está bloqueada")?;
+        vault.create_entry(entry).map_err(|e| e.to_string())?
+    };
+    spawn_auto_sync_all_peers(state.vault.clone(), state.p2p.clone(), app);
+    Ok(created)
 }
 
 #[tauri::command]
 async fn update_entry(
     entry: UpdateEntry,
     state: State<'_, AppState>,
+    app: AppHandle,
 ) -> Result<VaultEntry, String> {
-    let mut guard = state.vault.lock().await;
-    let vault = guard.as_mut().ok_or("La bóveda está bloqueada")?;
-    vault.update_entry(entry).map_err(|e| e.to_string())
+    let updated = {
+        let mut guard = state.vault.lock().await;
+        let vault = guard.as_mut().ok_or("La bóveda está bloqueada")?;
+        vault.update_entry(entry).map_err(|e| e.to_string())?
+    };
+    spawn_auto_sync_all_peers(state.vault.clone(), state.p2p.clone(), app);
+    Ok(updated)
 }
 
 #[tauri::command]
-async fn delete_entry(id: String, state: State<'_, AppState>) -> Result<(), String> {
-    let mut guard = state.vault.lock().await;
-    let vault = guard.as_mut().ok_or("La bóveda está bloqueada")?;
-    vault.delete_entry(&id).map_err(|e| e.to_string())
+async fn delete_entry(
+    id: String,
+    state: State<'_, AppState>,
+    app: AppHandle,
+) -> Result<(), String> {
+    {
+        let mut guard = state.vault.lock().await;
+        let vault = guard.as_mut().ok_or("La bóveda está bloqueada")?;
+        vault.delete_entry(&id).map_err(|e| e.to_string())?;
+    }
+    spawn_auto_sync_all_peers(state.vault.clone(), state.p2p.clone(), app);
+    Ok(())
+}
+
+#[tauri::command]
+async fn sync_trusted_peers(
+    state: State<'_, AppState>,
+    app: AppHandle,
+) -> Result<usize, String> {
+    let node = ensure_p2p_started(&state, &app).await?;
+    let peer_addrs: Vec<String> = {
+        let guard = state.vault.lock().await;
+        let vault = guard.as_ref().ok_or("La bóveda está bloqueada")?;
+        vault
+            .list_peers()
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|p| p.endpoint_addr_json)
+            .filter(|s| !s.is_empty())
+            .collect()
+    };
+
+    let mut synced_count = 0usize;
+    for addr_json in peer_addrs {
+        let mut guard = state.vault.lock().await;
+        let Some(vault) = guard.as_mut() else {
+            break;
+        };
+        if node.sync_with_addr_json(&addr_json, vault).await.is_ok() {
+            synced_count += 1;
+        }
+    }
+    Ok(synced_count)
 }
 
 #[tauri::command]
@@ -275,6 +372,7 @@ pub fn run() {
             get_sync_status,
             get_pairing_payload,
             sync_with_ticket,
+            sync_trusted_peers,
             bootstrap_from_ticket,
             list_peers,
         ])

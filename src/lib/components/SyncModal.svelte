@@ -38,6 +38,25 @@
     setTimeout(() => (copied = false), 1800);
   }
 
+  async function handleSyncTrusted() {
+    syncing = true;
+    error = '';
+    message = '';
+    try {
+      const count = await api.syncTrustedPeers();
+      message =
+        count > 0
+          ? `Sincronizado automáticamente con ${count} dispositivo(s).`
+          : 'No se encontró ningún dispositivo vinculado en línea en este momento.';
+      peers = await api.listPeers();
+      onSynced();
+    } catch (err) {
+      error = String(err);
+    } finally {
+      syncing = false;
+    }
+  }
+
   async function handleSync(e: SubmitEvent) {
     e.preventDefault();
     if (!remoteTicket.trim()) return;
@@ -111,7 +130,12 @@
 
     {#if peers.length > 0}
       <section class="sync-section">
-        <h3>Dispositivos vinculados ({peers.length})</h3>
+        <div class="peer-header">
+          <h3>Dispositivos vinculados ({peers.length})</h3>
+          <button type="button" onclick={handleSyncTrusted} disabled={syncing}>
+            {syncing ? 'Sincronizando...' : 'Sincronizar todos'}
+          </button>
+        </div>
         <ul class="peer-list">
           {#each peers as peer}
             <li>
@@ -166,6 +190,13 @@
 
   .full-btn {
     width: 100%;
+  }
+
+  .peer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
   }
 
   .peer-list {

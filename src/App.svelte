@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { api } from './lib/api';
+  import { checkForAppUpdate, type UpdateInfo } from './lib/updater';
   import type { VaultEntry } from './lib/types';
   import UnlockScreen from './lib/components/UnlockScreen.svelte';
   import EntryModal from './lib/components/EntryModal.svelte';
@@ -16,6 +17,7 @@
   let editingEntry = $state<VaultEntry | null>(null);
   let showEntryModal = $state(false);
   let showSyncModal = $state(false);
+  let updateInfo = $state<UpdateInfo | null>(null);
 
   let filteredEntries = $derived.by(() => {
     const q = search.trim().toLowerCase();
@@ -49,6 +51,9 @@
 
   onMount(() => {
     refreshState();
+    checkForAppUpdate().then((info) => {
+      updateInfo = info;
+    });
     let unlisten: (() => void) | undefined;
     api.onVaultSynced(() => {
       if (unlocked) {
@@ -87,6 +92,14 @@
   <UnlockScreen {initialized} onUnlocked={refreshState} />
 {:else}
   <div class="app-shell">
+    {#if updateInfo}
+      <div class="update-banner">
+        <span>Nueva versión <strong>v{updateInfo.latestVersion}</strong> disponible en GitHub</span>
+        <a class="update-link" href={updateInfo.downloadUrl} target="_blank" rel="noreferrer">
+          Descargar actualización
+        </a>
+      </div>
+    {/if}
     <header class="topbar">
       <div class="topbar-left">
         <span class="badge">NX</span>
@@ -211,6 +224,28 @@
     flex-direction: column;
     gap: 16px;
     min-height: 100%;
+  }
+
+  .update-banner {
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .update-link {
+    background: var(--accent);
+    color: #06131f;
+    text-decoration: none;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 8px;
   }
 
   .topbar {

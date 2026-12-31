@@ -63,11 +63,17 @@ impl VaultStorage {
             CREATE TABLE IF NOT EXISTS trusted_peers (
                 node_id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
+                endpoint_addr_json TEXT NOT NULL DEFAULT '',
                 added_at INTEGER NOT NULL,
                 last_sync_at INTEGER
             );
             ",
         )?;
+        // Lightweight schema migration for existing vaults created before endpoint_addr_json existed
+        let _ = conn.execute(
+            "ALTER TABLE trusted_peers ADD COLUMN endpoint_addr_json TEXT NOT NULL DEFAULT ''",
+            [],
+        );
         Ok(Self { conn })
     }
 
@@ -173,14 +179,15 @@ impl VaultStorage {
 
     pub fn list_peers(&self) -> Result<Vec<TrustedPeer>, StorageError> {
         let mut stmt = self.conn.prepare(
-            "SELECT node_id, name, added_at, last_sync_at FROM trusted_peers ORDER BY added_at DESC",
+            "SELECT node_id, name, endpoint_addr_json, added_at, last_sync_at FROM trusted_peers ORDER BY added_at DESC",
         )?;
         let rows = stmt.query_map([], |r| {
             Ok(TrustedPeer {
                 node_id: r.get(0)?,
                 name: r.get(1)?,
-                added_at: r.get(2)?,
-                last_sync_at: r.get(3)?,
+                endpoint_addr_json: r.get(2)?,
+                added_at: r.get(3)?,
+                last_sync_at: r.get(4)?,
             })
         })?;
         let mut out = Vec::new();
@@ -192,12 +199,22 @@ impl VaultStorage {
 
     pub fn upsert_peer(&self, peer: &TrustedPeer) -> Result<(), StorageError> {
         self.conn.execute(
-            "INSERT INTO trusted_peers (node_id, name, added_at, last_sync_at)
-             VALUES (?1, ?2, ?3, ?4)
+            "INSERT INTO trusted_peers (node_id, name, endpoint_addr_json, added_at, last_sync_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)
              ON CONFLICT(node_id) DO UPDATE SET
                name = excluded.name,
+               endpoint_addr_json = CASE
+                 WHEN excluded.endpoint_addr_json != '' THEN excluded.endpoint_addr_json
+                 ELSE trusted_peers.endpoint_addr_json
+               END,
                last_sync_at = COALESCE(excluded.last_sync_at, trusted_peers.last_sync_at)",
-            params![peer.node_id, peer.name, peer.added_at, peer.last_sync_at],
+            params![
+                peer.node_id,
+                peer.name,
+                peer.endpoint_addr_json,
+                peer.added_at,
+                peer.last_sync_at
+            ],
         )?;
         Ok(())
     }

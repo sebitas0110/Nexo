@@ -31,6 +31,7 @@ export const api = {
   getPairingPayload: () => invoke<PairingPayload>('get_pairing_payload'),
   syncWithTicket: (ticketRaw: string) =>
     invoke<SyncResult>('sync_with_ticket', { ticketRaw }),
+  syncTrustedPeers: () => invoke<number>('sync_trusted_peers'),
   bootstrapFromTicket: (ticketRaw: string, masterPassword: string) =>
     invoke<SyncResult>('bootstrap_from_ticket', { ticketRaw, masterPassword }),
   listPeers: () => invoke<TrustedPeer[]>('list_peers'),
