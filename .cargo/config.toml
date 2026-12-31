@@ -1,0 +1,4 @@
+# Limita el uso de hilos al compilar en local para no saturar tu CPU.
+# En GitHub Actions (CI) puedes sobreescribirlo con CARGO_BUILD_JOBS=4.
+[build]
+jobs = 2

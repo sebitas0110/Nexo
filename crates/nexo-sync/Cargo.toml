@@ -1,0 +1,17 @@
+[package]
+name = "nexo-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+base64.workspace = true
+iroh.workspace = true
+nexo-core.workspace = true
+nexo-crypto.workspace = true
+qrcode.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
