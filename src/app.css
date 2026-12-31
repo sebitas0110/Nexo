@@ -16,6 +16,26 @@
     --glass-border: rgba(255, 255, 255, 0.1);
     --glass-border-strong: rgba(255, 255, 255, 0.16);
     --glass-highlight: rgba(255, 255, 255, 0.14);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  html.is-android {
+    --safe-top: max(env(safe-area-inset-top, 0px), 38px);
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), 20px);
+  }
+
+  .safe-top-header {
+    padding-top: calc(0.75rem + var(--safe-top));
+  }
+
+  .safe-screen {
+    padding-top: calc(2rem + var(--safe-top));
+    padding-bottom: calc(2rem + var(--safe-bottom));
+  }
+
+  .safe-bottom {
+    padding-bottom: calc(1.5rem + var(--safe-bottom));
   }
 
   * {

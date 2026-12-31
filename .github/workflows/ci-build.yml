@@ -125,6 +125,12 @@ jobs:
       - name: Initialize Tauri Android project
         run: npm run tauri android init -- --ci
 
+      - name: Apply custom Nexo Android adaptive icons
+        run: |
+          npx tauri icon src-tauri/icons/android-icon.png
+          cp -r src-tauri/icons/android/* src-tauri/gen/android/app/src/main/res/
+          printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#16171B</color>\n</resources>\n' > src-tauri/gen/android/app/src/main/res/values/ic_launcher_background.xml
+
       - name: Build Android APK (arm64)
         run: npm run tauri android build -- --apk --target aarch64
 

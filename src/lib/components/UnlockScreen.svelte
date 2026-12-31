@@ -74,7 +74,7 @@
   }
 </script>
 
-<main class="nexo-canvas relative flex min-h-full items-center justify-center px-4 py-8">
+<main class="nexo-canvas safe-screen relative flex min-h-full items-center justify-center px-4">
   <!-- Subtle luminous halo behind the vault card -->
   <div
     class="pointer-events-none absolute top-1/2 left-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-tr from-sky-500/18 via-cyan-400/10 to-indigo-500/20 blur-3xl"

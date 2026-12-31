@@ -325,7 +325,7 @@
     <!-- Main Glass Content Stage -->
     <div class="relative z-10 flex min-w-0 flex-1 flex-col">
       <!-- Sticky Frosted Topbar -->
-      <header class="sticky top-0 z-30 border-b border-white/8 bg-[#070c1b]/70 px-4 py-3 backdrop-blur-xl sm:px-6">
+      <header class="safe-top-header sticky top-0 z-30 border-b border-white/8 bg-[#070c1b]/80 px-4 pb-3 backdrop-blur-xl sm:px-6">
         <div class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
           <!-- Mobile Brand Mark -->
           <div class="flex items-center gap-2 md:hidden">
@@ -431,7 +431,7 @@
       </header>
 
       <!-- Scrollable Main Area -->
-      <main class="mx-auto w-full max-w-4xl flex-1 space-y-4 px-4 py-5 sm:px-6">
+      <main class="safe-bottom mx-auto w-full max-w-4xl flex-1 space-y-4 px-4 pt-5 sm:px-6">
         <!-- Update Banner -->
         {#if updateInfo}
           <div class="glass-panel flex flex-wrap items-center justify-between gap-3 rounded-2xl !border-sky-400/35 px-4 py-3">
