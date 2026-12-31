@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { openUrl } from '@tauri-apps/plugin-opener';
   import { api } from './lib/api';
   import { checkForAppUpdate, CURRENT_VERSION, type UpdateInfo } from './lib/updater';
   import type { VaultEntry } from './lib/types';
@@ -134,6 +135,19 @@
     setTimeout(() => {
       if (copiedKey === keyId) copiedKey = '';
     }, 1500);
+  }
+
+  async function openExternalUrl(url: string) {
+    try {
+      await openUrl(url);
+    } catch {
+      try {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } catch {
+        await navigator.clipboard.writeText(url);
+        showToast('Enlace copiado al portapapeles');
+      }
+    }
   }
 
   async function toggleFavorite(entry: VaultEntry) {
@@ -429,15 +443,14 @@
                 Nueva versión <strong class="text-white">v{updateInfo.latestVersion}</strong> disponible en GitHub
               </span>
             </div>
-            <a
-              class="btn-primary !px-3 !py-1.5 text-xs no-underline"
-              href={updateInfo.downloadUrl}
-              target="_blank"
-              rel="noreferrer"
+            <button
+              type="button"
+              class="btn-primary !px-3 !py-1.5 text-xs"
+              onclick={() => updateInfo && openExternalUrl(updateInfo.downloadUrl)}
             >
               <span>Descargar</span>
               <Icons name="external" size={13} />
-            </a>
+            </button>
           </div>
         {/if}
 
