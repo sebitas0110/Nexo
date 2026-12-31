@@ -6,7 +6,7 @@
 
   interface Props {
     initialized: boolean;
-    onUnlocked: () => void;
+    onUnlocked: () => Promise<void> | void;
   }
 
   let { initialized, onUnlocked }: Props = $props();
@@ -37,7 +37,7 @@
       loading = true;
       try {
         await api.bootstrapFromTicket(ticket.trim(), password);
-        onUnlocked();
+        await onUnlocked();
       } catch (err) {
         error = String(err);
       } finally {
@@ -65,7 +65,7 @@
       }
       password = '';
       confirmPassword = '';
-      onUnlocked();
+      await onUnlocked();
     } catch (err) {
       error = String(err);
     } finally {

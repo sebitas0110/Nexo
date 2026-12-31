@@ -1,4 +1,4 @@
-export const CURRENT_VERSION = '0.2.1';
+export const CURRENT_VERSION = '0.2.2';
 const REPO_API = 'https://api.github.com/repos/sebitas0110/Nexo/releases/latest';
 
 export interface UpdateInfo {

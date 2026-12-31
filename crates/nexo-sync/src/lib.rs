@@ -2,6 +2,7 @@ pub mod protocol;
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use iroh::{endpoint::presets, Endpoint, EndpointAddr, SecretKey};
@@ -209,6 +210,145 @@ impl P2pNode {
                 });
             }
         });
+    }
+
+    /// Connect to an already-trusted peer by its stored `EndpointAddr` JSON without holding
+    /// the vault mutex across network I/O (prevents UI freezes when a peer is offline).
+    pub async fn sync_with_addr_json_slot(
+        &self,
+        endpoint_addr_json: &str,
+        vault_slot: &Arc<Mutex<Option<Vault>>>,
+    ) -> Result<SyncResult, SyncError> {
+        let addr: EndpointAddr = serde_json::from_str(endpoint_addr_json)
+            .map_err(|e| SyncError::Iroh(e.to_string()))?;
+        let peer_node_id = addr.id.to_string();
+
+        // 1. Snapshot vault_id & VersionVector under brief lock, then release immediately.
+        let (vault_id, local_vv) = {
+            let guard = vault_slot.lock().await;
+            let vault = guard.as_ref().ok_or(SyncError::VaultLocked)?;
+            (vault.vault_id().to_string(), vault.export_version_vector())
+        };
+
+        // 2. Network connect + handshake with strict timeout (NO mutex held!).
+        let conn = tokio::time::timeout(
+            Duration::from_secs(6),
+            self.endpoint.connect(addr, NEXO_ALPN),
+        )
+        .await
+        .map_err(|_| SyncError::Iroh("Tiempo de espera agotado al conectar con el dispositivo".into()))?
+        .map_err(|e| SyncError::Iroh(e.to_string()))?;
+
+        let (mut send, mut recv) = tokio::time::timeout(Duration::from_secs(6), conn.open_bi())
+            .await
+            .map_err(|_| SyncError::Iroh("Timeout abriendo canal QUIC".into()))?
+            .map_err(|e| SyncError::Iroh(e.to_string()))?;
+
+        let my_addr_json = serde_json::to_string(&self.endpoint.addr()).unwrap_or_default();
+
+        let hello = SyncMessage::Hello {
+            vault_id,
+            device_name: self.device_name.clone(),
+            endpoint_addr_json: my_addr_json,
+            version_vector: local_vv,
+        };
+        tokio::time::timeout(Duration::from_secs(6), write_frame(&mut send, &hello))
+            .await
+            .map_err(|_| SyncError::Iroh("Timeout enviando saludo P2P".into()))??;
+
+        let resp = tokio::time::timeout(Duration::from_secs(10), read_frame(&mut recv))
+            .await
+            .map_err(|_| SyncError::Iroh("Timeout recibiendo respuesta P2P".into()))??;
+
+        let (peer_name, remote_vv, incoming_payload) = match resp {
+            SyncMessage::DeltaResponse {
+                device_name,
+                version_vector,
+                encrypted_payload,
+                ..
+            } => (device_name, version_vector, encrypted_payload),
+            SyncMessage::Ack { ok: false, message } => {
+                conn.close(0u32.into(), b"err");
+                return Err(SyncError::Iroh(message));
+            }
+            _ => {
+                conn.close(0u32.into(), b"err");
+                return Err(SyncError::Iroh("Unexpected sync response".into()));
+            }
+        };
+
+        let bytes_received = incoming_payload.len();
+
+        // 3. Apply incoming deltas & compute outgoing deltas under brief lock, then release!
+        let outgoing_payload = {
+            let mut guard = vault_slot.lock().await;
+            let vault = guard.as_mut().ok_or(SyncError::VaultLocked)?;
+            vault.import_encrypted_sync_payload(&incoming_payload)?;
+            vault.export_encrypted_sync_payload(&remote_vv)?
+        };
+        let bytes_sent = outgoing_payload.len();
+
+        // 4. Send outgoing deltas & await commit Ack (NO mutex held!).
+        tokio::time::timeout(
+            Duration::from_secs(10),
+            write_frame(
+                &mut send,
+                &SyncMessage::DeltaPush {
+                    encrypted_payload: outgoing_payload,
+                },
+            ),
+        )
+        .await
+        .map_err(|_| SyncError::Iroh("Timeout enviando deltas".into()))??;
+        let _ = send.finish();
+
+        let ack = tokio::time::timeout(Duration::from_secs(10), read_frame(&mut recv))
+            .await
+            .map_err(|_| SyncError::Iroh("Timeout esperando confirmación".into()))??;
+
+        conn.close(0u32.into(), b"done");
+
+        match ack {
+            SyncMessage::Ack { ok: true, .. } => {
+                let guard = vault_slot.lock().await;
+                if let Some(vault) = guard.as_ref() {
+                    let _ = vault.add_or_update_peer(
+                        peer_node_id.clone(),
+                        peer_name.clone(),
+                        endpoint_addr_json.to_string(),
+                    );
+                    let _ = vault.mark_peer_synced(&peer_node_id);
+                }
+                Ok(SyncResult {
+                    peer_node_id,
+                    peer_name,
+                    bytes_received,
+                    bytes_sent,
+                })
+            }
+            SyncMessage::Ack { ok: false, message } => Err(SyncError::Iroh(message)),
+            _ => Err(SyncError::Iroh("Missing sync ack".into())),
+        }
+    }
+
+    /// Connect to a peer using a PairingTicket without holding the vault mutex across I/O.
+    pub async fn sync_with_ticket_slot(
+        &self,
+        ticket: &PairingTicket,
+        vault_slot: &Arc<Mutex<Option<Vault>>>,
+    ) -> Result<SyncResult, SyncError> {
+        {
+            let guard = vault_slot.lock().await;
+            let vault = guard.as_ref().ok_or(SyncError::VaultLocked)?;
+            if vault.vault_id() != ticket.vault_id {
+                return Err(SyncError::VaultMismatch {
+                    local: vault.vault_id().to_string(),
+                    remote: ticket.vault_id.clone(),
+                });
+            }
+        }
+        self.sync_with_addr_json_slot(&ticket.endpoint_addr_json, vault_slot)
+            .await
     }
 
     /// Connect to a peer using a PairingTicket and perform bidirectional encrypted CRDT sync.

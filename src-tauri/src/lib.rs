@@ -32,11 +32,13 @@ struct PairingPayload {
     device_name: String,
 }
 
-async fn ensure_p2p_started(
-    state: &AppState,
-    app: &AppHandle,
+async fn ensure_p2p_started_raw(
+    node_key_path: PathBuf,
+    vault_slot: Arc<Mutex<Option<Vault>>>,
+    p2p_slot: Arc<Mutex<Option<Arc<P2pNode>>>>,
+    app: AppHandle,
 ) -> Result<Arc<P2pNode>, String> {
-    let mut guard = state.p2p.lock().await;
+    let mut guard = p2p_slot.lock().await;
     if let Some(node) = guard.as_ref() {
         return Ok(node.clone());
     }
@@ -54,14 +56,14 @@ async fn ensure_p2p_started(
         });
 
     let node = Arc::new(
-        P2pNode::start(&state.node_key_path, device_name)
+        P2pNode::start(&node_key_path, device_name)
             .await
             .map_err(|e| e.to_string())?,
     );
 
     let app_handle = app.clone();
     node.spawn_accept_loop(
-        state.vault.clone(),
+        vault_slot,
         Arc::new(move || {
             let _ = app_handle.emit("vault-synced", ());
         }),
@@ -71,17 +73,29 @@ async fn ensure_p2p_started(
     Ok(node)
 }
 
+async fn ensure_p2p_started(
+    state: &AppState,
+    app: &AppHandle,
+) -> Result<Arc<P2pNode>, String> {
+    ensure_p2p_started_raw(
+        state.node_key_path.clone(),
+        state.vault.clone(),
+        state.p2p.clone(),
+        app.clone(),
+    )
+    .await
+}
+
 fn spawn_auto_sync_all_peers(
+    node_key_path: PathBuf,
     vault_slot: Arc<Mutex<Option<Vault>>>,
     p2p_slot: Arc<Mutex<Option<Arc<P2pNode>>>>,
     app: AppHandle,
 ) {
     tokio::spawn(async move {
-        let node = {
-            let guard = p2p_slot.lock().await;
-            guard.clone()
-        };
-        let Some(node) = node else {
+        let Ok(node) =
+            ensure_p2p_started_raw(node_key_path, vault_slot.clone(), p2p_slot, app.clone()).await
+        else {
             return;
         };
 
@@ -101,11 +115,7 @@ fn spawn_auto_sync_all_peers(
 
         let mut received_any = false;
         for addr_json in peer_addrs {
-            let mut guard = vault_slot.lock().await;
-            let Some(vault) = guard.as_mut() else {
-                break;
-            };
-            if let Ok(res) = node.sync_with_addr_json(&addr_json, vault).await {
+            if let Ok(res) = node.sync_with_addr_json_slot(&addr_json, &vault_slot).await {
                 if res.bytes_received > 0 {
                     received_any = true;
                 }
@@ -152,8 +162,12 @@ async fn create_vault(
 
     let summary = vault.summary().map_err(|e| e.to_string())?;
     *state.vault.lock().await = Some(vault);
-    let _ = ensure_p2p_started(&state, &app).await;
-    spawn_auto_sync_all_peers(state.vault.clone(), state.p2p.clone(), app);
+    spawn_auto_sync_all_peers(
+        state.node_key_path.clone(),
+        state.vault.clone(),
+        state.p2p.clone(),
+        app,
+    );
     Ok(summary)
 }
 
@@ -171,8 +185,12 @@ async fn unlock_vault(
 
     let summary = vault.summary().map_err(|e| e.to_string())?;
     *state.vault.lock().await = Some(vault);
-    let _ = ensure_p2p_started(&state, &app).await;
-    spawn_auto_sync_all_peers(state.vault.clone(), state.p2p.clone(), app);
+    spawn_auto_sync_all_peers(
+        state.node_key_path.clone(),
+        state.vault.clone(),
+        state.p2p.clone(),
+        app,
+    );
     Ok(summary)
 }
 
@@ -201,7 +219,12 @@ async fn create_entry(
         let vault = guard.as_mut().ok_or("La bóveda está bloqueada")?;
         vault.create_entry(entry).map_err(|e| e.to_string())?
     };
-    spawn_auto_sync_all_peers(state.vault.clone(), state.p2p.clone(), app);
+    spawn_auto_sync_all_peers(
+        state.node_key_path.clone(),
+        state.vault.clone(),
+        state.p2p.clone(),
+        app,
+    );
     Ok(created)
 }
 
@@ -216,7 +239,12 @@ async fn update_entry(
         let vault = guard.as_mut().ok_or("La bóveda está bloqueada")?;
         vault.update_entry(entry).map_err(|e| e.to_string())?
     };
-    spawn_auto_sync_all_peers(state.vault.clone(), state.p2p.clone(), app);
+    spawn_auto_sync_all_peers(
+        state.node_key_path.clone(),
+        state.vault.clone(),
+        state.p2p.clone(),
+        app,
+    );
     Ok(updated)
 }
 
@@ -231,7 +259,12 @@ async fn delete_entry(
         let vault = guard.as_mut().ok_or("La bóveda está bloqueada")?;
         vault.delete_entry(&id).map_err(|e| e.to_string())?;
     }
-    spawn_auto_sync_all_peers(state.vault.clone(), state.p2p.clone(), app);
+    spawn_auto_sync_all_peers(
+        state.node_key_path.clone(),
+        state.vault.clone(),
+        state.p2p.clone(),
+        app,
+    );
     Ok(())
 }
 
@@ -255,11 +288,11 @@ async fn sync_trusted_peers(
 
     let mut synced_count = 0usize;
     for addr_json in peer_addrs {
-        let mut guard = state.vault.lock().await;
-        let Some(vault) = guard.as_mut() else {
-            break;
-        };
-        if node.sync_with_addr_json(&addr_json, vault).await.is_ok() {
+        if node
+            .sync_with_addr_json_slot(&addr_json, &state.vault)
+            .await
+            .is_ok()
+        {
             synced_count += 1;
         }
     }
@@ -309,9 +342,7 @@ async fn sync_with_ticket(
 ) -> Result<SyncResult, String> {
     let ticket = PairingTicket::decode(&ticket_raw).map_err(|e| e.to_string())?;
     let node = ensure_p2p_started(&state, &app).await?;
-    let mut guard = state.vault.lock().await;
-    let vault = guard.as_mut().ok_or("Desbloquea la bóveda primero")?;
-    node.sync_with_ticket(&ticket, vault)
+    node.sync_with_ticket_slot(&ticket, &state.vault)
         .await
         .map_err(|e| e.to_string())
 }
