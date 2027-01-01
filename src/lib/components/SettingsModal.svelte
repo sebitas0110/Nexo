@@ -56,6 +56,13 @@
   let info = $derived(updateManager.updateInfo);
   let errorMsg = $derived(updateManager.errorMessage);
   let lastCheckedLabel = $derived(updateManager.lastCheckedLabel);
+  let installing = $derived(updateManager.installing);
+  let installStage = $derived(updateManager.installStage);
+  let installPercent = $derived(updateManager.installPercent);
+  let installDownloaded = $derived(updateManager.installDownloaded);
+  let installTotal = $derived(updateManager.installTotal);
+  let installMessage = $derived(updateManager.installMessage);
+  let installError = $derived(updateManager.installError);
   let platformLabel = getPlatformLabel();
 
   let managedTags = $derived.by(() => {
@@ -323,6 +330,41 @@
                 </p>
               {/if}
 
+              <!-- Real-Time In-App Update Progress Bar -->
+              {#if installing || installStage === 'installing' || installStage === 'ready' || installStage === 'done'}
+                <div class="space-y-1.5 rounded-xl border border-subtle bg-subtle p-3">
+                  <div class="flex items-center justify-between gap-2 text-[11px]">
+                    <span class="font-medium text-theme">{installMessage}</span>
+                    <span class="font-mono font-bold text-accent">{installPercent}%</span>
+                  </div>
+                  <div class="h-2 w-full overflow-hidden rounded-full border border-subtle bg-black/25">
+                    <div
+                      class="h-full rounded-full bg-[var(--accent)] transition-all duration-200"
+                      style="width: {installPercent}%;"
+                    ></div>
+                  </div>
+                  {#if installTotal > 0}
+                    <div class="flex items-center justify-between text-[10px] font-mono text-faint">
+                      <span>{formatBytes(installDownloaded)} / {formatBytes(installTotal)}</span>
+                      <span>
+                        {installStage === 'installing'
+                          ? 'Aplicando...'
+                          : installStage === 'done'
+                            ? 'Listo'
+                            : 'En tiempo real'}
+                      </span>
+                    </div>
+                  {/if}
+                </div>
+              {/if}
+
+              {#if installError}
+                <div class="flex items-start gap-2 rounded-xl border border-rose-400/35 bg-rose-500/12 px-3 py-2 text-[11px] text-rose-300">
+                  <Icons name="alert" size={13} className="mt-0.5 shrink-0" />
+                  <span>{installError}</span>
+                </div>
+              {/if}
+
               <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <span class="font-mono text-[10px] text-faint">
                   {info.assetName}
@@ -335,6 +377,7 @@
                   <button
                     type="button"
                     class="btn-glass !px-2.5 !py-1.5 text-[11px]"
+                    disabled={installing}
                     onclick={() => info && onOpenUrl(info.releaseUrl)}
                   >
                     <span>Notas</span>
@@ -343,10 +386,17 @@
                   <button
                     type="button"
                     class="btn-primary !px-3 !py-1.5 text-[11px]"
-                    onclick={() => info && onOpenUrl(info.downloadUrl)}
+                    disabled={installing}
+                    onclick={() => updateManager.installUpdateNow(onOpenUrl)}
                   >
-                    <Icons name="download" size={12} />
-                    <span>Descargar</span>
+                    <Icons name={installing ? 'sync' : 'download'} size={12} className={installing ? 'animate-spin' : ''} />
+                    <span>
+                      {installing
+                        ? `${installPercent}%`
+                        : installStage === 'done'
+                          ? 'Probar de nuevo'
+                          : 'Actualizar ahora'}
+                    </span>
                   </button>
                 </div>
               </div>

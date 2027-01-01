@@ -17,6 +17,22 @@ function detectTauriRuntime(): boolean {
 
 export const isWebPreview = !detectTauriRuntime();
 
+export interface UpdateProgressPayload {
+  stage: 'downloading' | 'installing' | 'ready' | 'done' | 'error';
+  percent: number;
+  downloaded: number;
+  total: number;
+  message: string;
+}
+
+export interface InstallUpdateOutcome {
+  action: 'restarting' | 'android_install' | 'downloaded' | 'simulated';
+  file_path: string;
+  message: string;
+}
+
+const previewUpdateListeners = new Set<(p: UpdateProgressPayload) => void>();
+
 // ============================================================================
 // Lightweight In-Memory Demo Backend (ONLY active in web browser previews)
 // ============================================================================
@@ -197,6 +213,49 @@ const previewApi = {
   },
 
   onVaultSynced: async (_cb: () => void): Promise<UnlistenFn> => () => {},
+  onUpdateProgress: async (cb: (p: UpdateProgressPayload) => void): Promise<UnlistenFn> => {
+    previewUpdateListeners.add(cb);
+    return () => {
+      previewUpdateListeners.delete(cb);
+    };
+  },
+  installAppUpdate: async (_downloadUrl: string, version: string): Promise<InstallUpdateOutcome> => {
+    const total = 4_500_000;
+    const emit = (p: UpdateProgressPayload) => {
+      for (const listener of previewUpdateListeners) listener(p);
+    };
+    const steps = [8, 19, 34, 51, 68, 84, 96, 100];
+    for (const pct of steps) {
+      await new Promise((r) => setTimeout(r, 240));
+      emit({
+        stage: 'downloading',
+        percent: pct,
+        downloaded: Math.round((total * pct) / 100),
+        total,
+        message: `Descargando Nexo v${version}...`,
+      });
+    }
+    emit({
+      stage: 'installing',
+      percent: 100,
+      downloaded: total,
+      total,
+      message: `Instalando Nexo v${version} y reiniciando...`,
+    });
+    await new Promise((r) => setTimeout(r, 900));
+    emit({
+      stage: 'done',
+      percent: 100,
+      downloaded: total,
+      total,
+      message: `Vista previa: Nexo v${version} se instalaría automáticamente aquí.`,
+    });
+    return {
+      action: 'simulated',
+      file_path: '',
+      message: `Simulación completada para v${version}`,
+    };
+  },
 };
 
 const tauriApi = {
@@ -227,6 +286,10 @@ const tauriApi = {
 
   onVaultSynced: (cb: () => void): Promise<UnlistenFn> =>
     listen('vault-synced', () => cb()),
+  onUpdateProgress: (cb: (p: UpdateProgressPayload) => void): Promise<UnlistenFn> =>
+    listen<UpdateProgressPayload>('update-progress', (ev) => cb(ev.payload)),
+  installAppUpdate: (downloadUrl: string, version: string) =>
+    invoke<InstallUpdateOutcome>('install_app_update', { downloadUrl, version }),
 };
 
 export const api = isWebPreview ? previewApi : tauriApi;

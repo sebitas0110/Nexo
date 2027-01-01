@@ -1,3 +1,5 @@
+mod updater;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -415,6 +417,7 @@ pub fn run() {
             bootstrap_from_ticket,
             list_peers,
             remove_peer,
+            updater::install_app_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Nexo");

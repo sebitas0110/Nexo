@@ -44,6 +44,12 @@
   let updateInfo = $derived(updateManager.updateInfo);
   let showUpdateBanner = $derived(updateManager.showBanner);
   let hasUpdateDot = $derived(updateManager.hasAttentionDot);
+  let updateInstalling = $derived(updateManager.installing);
+  let updateStage = $derived(updateManager.installStage);
+  let updatePercent = $derived(updateManager.installPercent);
+  let updateDownloaded = $derived(updateManager.installDownloaded);
+  let updateTotal = $derived(updateManager.installTotal);
+  let updateMessage = $derived(updateManager.installMessage);
 
   let favoriteCount = $derived(entries.filter((e) => e.favorite).length);
 
@@ -620,63 +626,87 @@
           </div>
         {/if}
 
-        <!-- Update Banner -->
+        <!-- Update Banner with Real-Time In-App Progress -->
         {#if showUpdateBanner && updateInfo}
           <div
-            class="glass-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+            class="glass-panel space-y-2.5 px-4 py-3"
             style="border-color: rgba(var(--accent-rgb), 0.45);"
           >
-            <div class="flex min-w-0 items-center gap-2.5 text-xs sm:text-sm">
-              <span class="accent-chip flex h-8 w-8 shrink-0 items-center justify-center rounded-xl">
-                <Icons name="bell" size={15} />
-              </span>
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-1.5 text-muted">
-                  <span>
-                    Nueva versión <strong class="text-theme">v{updateInfo.latestVersion}</strong> disponible
-                  </span>
-                  {#if updateInfo.assetSizeBytes}
-                    <span class="font-mono text-[10px] text-faint">
-                      ({formatBytes(updateInfo.assetSizeBytes)})
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex min-w-0 items-center gap-2.5 text-xs sm:text-sm">
+                <span class="accent-chip flex h-8 w-8 shrink-0 items-center justify-center rounded-xl">
+                  <Icons name={updateInstalling ? 'sync' : 'bell'} size={15} className={updateInstalling ? 'animate-spin' : ''} />
+                </span>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5 text-muted">
+                    <span>
+                      Nueva versión <strong class="text-theme">v{updateInfo.latestVersion}</strong> disponible
                     </span>
-                  {/if}
-                  {#if updateInfo.isSimulated}
-                    <span class="glass-pill rounded-full px-1.5 py-0.2 text-[10px] text-accent">
-                      Prueba
-                    </span>
-                  {/if}
+                    {#if updateInfo.assetSizeBytes}
+                      <span class="font-mono text-[10px] text-faint">
+                        ({formatBytes(updateInfo.assetSizeBytes)})
+                      </span>
+                    {/if}
+                    {#if updateInfo.isSimulated}
+                      <span class="glass-pill rounded-full px-1.5 py-0.2 text-[10px] text-accent">
+                        Prueba
+                      </span>
+                    {/if}
+                  </div>
+                  <p class="truncate text-[11px] text-faint">
+                    {updateInstalling || updateStage === 'done' || updateStage === 'ready'
+                      ? updateMessage
+                      : `${updateInfo.assetName} · Actualización directa dentro de Nexo`}
+                  </p>
                 </div>
-                <p class="truncate text-[11px] text-faint">
-                  {updateInfo.assetName} · GitHub Releases
-                </p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  class="btn-glass !px-2.5 !py-1.5 text-xs"
+                  onclick={() => openSettings('updates')}
+                >
+                  Detalles
+                </button>
+                <button
+                  type="button"
+                  class="btn-primary !px-3 !py-1.5 text-xs"
+                  disabled={updateInstalling}
+                  onclick={() => updateManager.installUpdateNow(openExternalUrl)}
+                >
+                  <Icons name={updateInstalling ? 'sync' : 'download'} size={13} className={updateInstalling ? 'animate-spin' : ''} />
+                  <span>{updateInstalling ? `${updatePercent}%` : 'Actualizar ahora'}</span>
+                </button>
+                {#if !updateInstalling}
+                  <button
+                    type="button"
+                    class="rounded-lg p-1.5 text-faint transition-colors hover:bg-subtle hover:text-theme"
+                    onclick={() => updateManager.dismissBanner()}
+                    title="Ocultar aviso"
+                    aria-label="Ocultar aviso"
+                  >
+                    <Icons name="x" size={14} />
+                  </button>
+                {/if}
               </div>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button
-                type="button"
-                class="btn-glass !px-2.5 !py-1.5 text-xs"
-                onclick={() => openSettings('updates')}
-              >
-                Detalles
-              </button>
-              <button
-                type="button"
-                class="btn-primary !px-3 !py-1.5 text-xs"
-                onclick={() => updateInfo && openExternalUrl(updateInfo.downloadUrl)}
-              >
-                <span>Descargar</span>
-                <Icons name="external" size={13} />
-              </button>
-              <button
-                type="button"
-                class="rounded-lg p-1.5 text-faint transition-colors hover:bg-subtle hover:text-theme"
-                onclick={() => updateManager.dismissBanner()}
-                title="Ocultar aviso"
-                aria-label="Ocultar aviso"
-              >
-                <Icons name="x" size={14} />
-              </button>
-            </div>
+
+            {#if updateInstalling || updateStage === 'installing' || updateStage === 'ready' || updateStage === 'done'}
+              <div class="space-y-1">
+                <div class="h-1.5 w-full overflow-hidden rounded-full border border-subtle bg-black/25">
+                  <div
+                    class="h-full rounded-full bg-[var(--accent)] transition-all duration-200"
+                    style="width: {updatePercent}%;"
+                  ></div>
+                </div>
+                {#if updateTotal > 0}
+                  <div class="flex items-center justify-between font-mono text-[10px] text-faint">
+                    <span>{formatBytes(updateDownloaded)} / {formatBytes(updateTotal)}</span>
+                    <span class="text-accent font-semibold">{updatePercent}%</span>
+                  </div>
+                {/if}
+              </div>
+            {/if}
           </div>
         {/if}
 

@@ -131,6 +131,36 @@ jobs:
           cp -r src-tauri/icons/android/* src-tauri/gen/android/app/src/main/res/
           printf '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#16171B</color>\n</resources>\n' > src-tauri/gen/android/app/src/main/res/values/ic_launcher_background.xml
 
+      - name: Configure Android in-app APK updater bridge
+        run: |
+          MAIN_ACT=$(find src-tauri/gen/android/app/src/main/java -name "MainActivity.kt" | head -n 1)
+          echo "Patching MainActivity: $MAIN_ACT"
+          cp src-tauri/android-updater/MainActivity.kt "$MAIN_ACT"
+          mkdir -p src-tauri/gen/android/app/src/main/res/xml
+          cp src-tauri/android-updater/nexo_update_paths.xml src-tauri/gen/android/app/src/main/res/xml/nexo_update_paths.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest_path = Path("src-tauri/gen/android/app/src/main/AndroidManifest.xml")
+          xml = manifest_path.read_text(encoding="utf-8")
+          perm = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
+          if perm not in xml:
+              xml = xml.replace("<application", f"    {perm}\n    <application", 1)
+          provider = (
+              '        <provider\n'
+              '            android:name="androidx.core.content.FileProvider"\n'
+              '            android:authorities="${applicationId}.nexo.fileprovider"\n'
+              '            android:exported="false"\n'
+              '            android:grantUriPermissions="true">\n'
+              '            <meta-data\n'
+              '                android:name="android.support.FILE_PROVIDER_PATHS"\n'
+              '                android:resource="@xml/nexo_update_paths" />\n'
+              '        </provider>\n'
+          )
+          if "nexo.fileprovider" not in xml:
+              xml = xml.replace("</application>", f"{provider}    </application>", 1)
+          manifest_path.write_text(xml, encoding="utf-8")
+          PY
+
       - name: Build Android APK (arm64)
         run: npm run tauri android build -- --apk --target aarch64
 

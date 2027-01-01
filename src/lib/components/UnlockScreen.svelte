@@ -15,6 +15,9 @@
 
   let updateInfo = $derived(updateManager.updateInfo);
   let showUpdateBanner = $derived(updateManager.showBanner);
+  let updateInstalling = $derived(updateManager.installing);
+  let updatePercent = $derived(updateManager.installPercent);
+  let updateMessage = $derived(updateManager.installMessage);
 
   let mode = $state<'normal' | 'bootstrap'>('normal');
   let password = $state('');
@@ -95,32 +98,49 @@
   <div class="relative z-10 w-full max-w-[432px] space-y-3">
     {#if showUpdateBanner && updateInfo}
       <div
-        class="glass-panel animate-modal-in flex items-center justify-between gap-2.5 px-3.5 py-2.5 text-xs"
+        class="glass-panel animate-modal-in space-y-2 px-3.5 py-2.5 text-xs"
         style="border-color: rgba(var(--accent-rgb), 0.45);"
       >
-        <div class="flex min-w-0 items-center gap-2">
-          <Icons name="bell" size={14} className="text-accent" />
-          <span class="truncate text-muted">
-            Nueva versión <strong class="text-theme">v{updateInfo.latestVersion}</strong>
-          </span>
+        <div class="flex items-center justify-between gap-2.5">
+          <div class="flex min-w-0 items-center gap-2">
+            <Icons name={updateInstalling ? 'sync' : 'bell'} size={14} className="text-accent {updateInstalling ? 'animate-spin' : ''}" />
+            <span class="truncate text-muted">
+              {#if updateInstalling}
+                {updateMessage}
+              {:else}
+                Nueva versión <strong class="text-theme">v{updateInfo.latestVersion}</strong>
+              {/if}
+            </span>
+          </div>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              class="btn-primary !px-2.5 !py-1 text-[11px]"
+              disabled={updateInstalling}
+              onclick={() => updateManager.installUpdateNow(onOpenUrl)}
+            >
+              {updateInstalling ? `${updatePercent}%` : 'Actualizar'}
+            </button>
+            {#if !updateInstalling}
+              <button
+                type="button"
+                class="rounded-md p-1 text-faint hover:bg-subtle hover:text-theme"
+                onclick={() => updateManager.dismissBanner()}
+                aria-label="Ocultar aviso"
+              >
+                <Icons name="x" size={13} />
+              </button>
+            {/if}
+          </div>
         </div>
-        <div class="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            class="btn-primary !px-2.5 !py-1 text-[11px]"
-            onclick={() => updateInfo && onOpenUrl(updateInfo.downloadUrl)}
-          >
-            Descargar
-          </button>
-          <button
-            type="button"
-            class="rounded-md p-1 text-faint hover:bg-subtle hover:text-theme"
-            onclick={() => updateManager.dismissBanner()}
-            aria-label="Ocultar aviso"
-          >
-            <Icons name="x" size={13} />
-          </button>
-        </div>
+        {#if updateInstalling}
+          <div class="h-1.5 w-full overflow-hidden rounded-full border border-subtle bg-black/25">
+            <div
+              class="h-full rounded-full bg-[var(--accent)] transition-all duration-200"
+              style="width: {updatePercent}%;"
+            ></div>
+          </div>
+        {/if}
       </div>
     {/if}
 

@@ -1,4 +1,13 @@
+import { api, isWebPreview, type UpdateProgressPayload } from './api';
 import { formatRelativeTime } from './utils';
+
+declare global {
+  interface Window {
+    NexoAndroidUpdater?: {
+      installApk: (filePath: string) => string;
+    };
+  }
+}
 
 export const CURRENT_VERSION = '0.3.0';
 const REPO_LATEST_API = 'https://api.github.com/repos/sebitas0110/Nexo/releases/latest';
@@ -166,6 +175,16 @@ class UpdateManager {
   updateInfo = $state<UpdateInfo | null>(null);
   errorMessage = $state('');
   bannerDismissed = $state(false);
+
+  // Real-time in-app installation progress state
+  installing = $state(false);
+  installStage = $state<'idle' | 'downloading' | 'installing' | 'ready' | 'done' | 'error'>('idle');
+  installPercent = $state(0);
+  installDownloaded = $state(0);
+  installTotal = $state(0);
+  installMessage = $state('');
+  installError = $state('');
+
   private intervalId: ReturnType<typeof setInterval> | null = null;
   private onAlertCallback: ((msg: string) => void) | null = null;
 
@@ -205,11 +224,27 @@ class UpdateManager {
       void this.checkNow({ manual: false });
     }
     this.syncPeriodicTimer();
+
+    let unlistenProgress: (() => void) | undefined;
+    api
+      .onUpdateProgress((p: UpdateProgressPayload) => {
+        this.installStage = p.stage;
+        this.installPercent = p.percent;
+        this.installDownloaded = p.downloaded;
+        this.installTotal = p.total;
+        this.installMessage = p.message;
+      })
+      .then((fn) => {
+        unlistenProgress = fn;
+      })
+      .catch(() => {});
+
     return () => {
       if (this.intervalId !== null) {
         clearInterval(this.intervalId);
         this.intervalId = null;
       }
+      unlistenProgress?.();
       this.onAlertCallback = null;
     };
   }
@@ -322,8 +357,94 @@ class UpdateManager {
     }
   }
 
+  async installUpdateNow(fallbackOpenUrl?: (url: string) => void): Promise<void> {
+    const info = this.updateInfo;
+    if (!info || this.installing) return;
+
+    this.installing = true;
+    this.installError = '';
+    this.installStage = 'downloading';
+    this.installPercent = 0;
+    this.installDownloaded = 0;
+    this.installTotal = info.assetSizeBytes ?? 0;
+    this.installMessage = `Preparando actualización v${info.latestVersion}...`;
+
+    try {
+      // Simulated alert in native app also runs visual preview safely
+      if (info.isSimulated && !isWebPreview) {
+        const total = info.assetSizeBytes ?? 4_500_000;
+        for (const pct of [15, 38, 64, 88, 100]) {
+          await new Promise((r) => setTimeout(r, 240));
+          this.installPercent = pct;
+          this.installDownloaded = Math.round((total * pct) / 100);
+          this.installTotal = total;
+          this.installMessage = `Descargando Nexo v${info.latestVersion}...`;
+        }
+        this.installStage = 'done';
+        this.installMessage = `Prueba completada: en un release real Nexo se actualiza y reinicia automáticamente.`;
+        this.onAlertCallback?.('Prueba de actualización en tiempo real completada');
+        return;
+      }
+
+      const outcome = await api.installAppUpdate(info.downloadUrl, info.latestVersion);
+
+      if (outcome.action === 'restarting') {
+        this.installStage = 'installing';
+        this.installPercent = 100;
+        this.installMessage = outcome.message;
+        return;
+      }
+
+      if (outcome.action === 'android_install') {
+        const bridge = typeof window !== 'undefined' ? window.NexoAndroidUpdater : undefined;
+        if (bridge) {
+          const res = bridge.installApk(outcome.file_path);
+          if (res === 'ok') {
+            this.installStage = 'ready';
+            this.installMessage =
+              'Descarga completada. Confirma «Actualizar» en el cuadro de Android para finalizar.';
+            this.onAlertCallback?.('Instalador de Android abierto');
+            return;
+          }
+          if (res === 'permission_required') {
+            this.installStage = 'ready';
+            this.installMessage =
+              'Activa «Permitir desde esta fuente» para Nexo y vuelve a tocar Actualizar ahora.';
+            this.onAlertCallback?.('Se requiere permiso para instalar actualizaciones');
+            return;
+          }
+        }
+        // Safe fallback if Android bridge unavailable
+        this.installMessage = 'Abriendo descarga directa del paquete...';
+        fallbackOpenUrl?.(info.downloadUrl);
+        return;
+      }
+
+      if (outcome.action === 'simulated') {
+        this.installStage = 'done';
+        this.onAlertCallback?.('Actualización simulada en tiempo real completada');
+        return;
+      }
+
+      this.installStage = 'ready';
+      this.installMessage = outcome.message;
+      fallbackOpenUrl?.(info.downloadUrl);
+    } catch (err) {
+      this.installStage = 'error';
+      this.installError = err instanceof Error ? err.message : String(err);
+      this.onAlertCallback?.('Error al descargar la actualización');
+    } finally {
+      if (this.installStage !== 'installing') {
+        this.installing = false;
+      }
+    }
+  }
+
   dismissBanner(): void {
+    if (this.installing) return;
     this.bannerDismissed = true;
+    this.installStage = 'idle';
+    this.installError = '';
     if (this.updateInfo?.isSimulated) {
       this.updateInfo = null;
       this.status = 'idle';
@@ -331,10 +452,11 @@ class UpdateManager {
   }
 
   skipCurrentUpdate(): void {
-    if (!this.updateInfo) return;
+    if (!this.updateInfo || this.installing) return;
     if (this.updateInfo.isSimulated) {
       this.updateInfo = null;
       this.status = 'idle';
+      this.installStage = 'idle';
       return;
     }
     this.updatePrefs({ skippedVersion: this.updateInfo.latestVersion });
@@ -349,11 +471,11 @@ class UpdateManager {
   triggerPreviewAlert(): void {
     const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
     const preview: UpdateInfo = {
-      latestVersion: '0.3.0',
-      releaseName: 'Nexo v0.3.0 (Vista previa de aviso)',
+      latestVersion: '0.3.1',
+      releaseName: 'Nexo v0.3.1 (Vista previa)',
       publishedAt: new Date().toISOString(),
       notes:
-        'Vista previa de cómo se verán los avisos de actualización cuando publiques una nueva versión en GitHub Releases.',
+        'Pulsa «Actualizar ahora» para ver la descarga en tiempo real con barra de progreso directamente dentro de Nexo.',
       downloadUrl: REPO_RELEASES_URL,
       releaseUrl: REPO_RELEASES_URL,
       assetName: isAndroid ? 'Nexo-android-arm64.apk' : 'Nexo-windows-x64-setup.exe',
@@ -364,6 +486,9 @@ class UpdateManager {
     this.updateInfo = preview;
     this.status = 'available';
     this.bannerDismissed = false;
+    this.installStage = 'idle';
+    this.installPercent = 0;
+    this.installError = '';
     this.dispatchAlerts(preview, true);
   }
 }
