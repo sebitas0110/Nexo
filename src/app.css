@@ -350,7 +350,7 @@
         rgba(var(--specular-rgb), calc(0.015 * var(--glass-rim-opacity))) 72%,
         rgba(var(--specular-rgb), calc(0.075 * var(--glass-rim-opacity))) 100%
       ),
-      rgba(var(--panel-rgb), calc(var(--glass-panel-opacity) * 0.56));
+      rgba(var(--panel-rgb), min(0.94, calc(var(--glass-panel-opacity) * 0.72 + 0.24)));
     backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
     border-style: solid;
@@ -374,7 +374,7 @@
         transparent 28%,
         rgba(var(--specular-rgb), calc(0.04 * var(--glass-rim-opacity))) 100%
       ),
-      rgba(var(--panel-rgb), calc(var(--glass-panel-opacity) * 0.66));
+      rgba(var(--panel-rgb), min(0.96, calc(var(--glass-panel-opacity) * 0.75 + 0.26)));
     backdrop-filter: blur(calc(var(--glass-blur) * 1.05)) saturate(var(--glass-saturation));
     -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 1.05)) saturate(var(--glass-saturation));
     border-color: rgba(var(--specular-rgb), calc(0.18 * var(--glass-rim-opacity)));
@@ -390,7 +390,7 @@
         transparent 60%,
         rgba(var(--specular-rgb), calc(0.05 * var(--glass-rim-opacity))) 100%
       ),
-      rgba(var(--panel-rgb), calc(var(--glass-panel-opacity) * 0.64));
+      rgba(var(--panel-rgb), min(0.96, calc(var(--glass-panel-opacity) * 0.75 + 0.25)));
     backdrop-filter: blur(calc(var(--glass-blur) * 0.95)) saturate(var(--glass-saturation));
     -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 0.95)) saturate(var(--glass-saturation));
     border-bottom: 1px solid rgba(var(--specular-rgb), calc(0.22 * var(--glass-rim-opacity)));
@@ -410,7 +410,7 @@
         rgba(var(--specular-rgb), calc(0.015 * var(--glass-rim-opacity))) 72%,
         rgba(var(--specular-rgb), calc(0.075 * var(--glass-rim-opacity))) 100%
       ),
-      rgba(var(--raised-rgb), calc(var(--glass-card-opacity) * 0.52));
+      rgba(var(--raised-rgb), min(0.94, calc(var(--glass-card-opacity) * 0.72 + 0.24)));
     backdrop-filter: blur(calc(var(--glass-blur) * 0.9)) saturate(var(--glass-saturation));
     -webkit-backdrop-filter: blur(calc(var(--glass-blur) * 0.9)) saturate(var(--glass-saturation));
     border-style: solid;
@@ -435,7 +435,7 @@
         rgba(var(--specular-rgb), calc(0.02 * var(--glass-rim-opacity))) 40%,
         rgba(var(--specular-rgb), calc(0.1 * var(--glass-rim-opacity))) 100%
       ),
-      rgba(var(--hover-rgb), calc(var(--glass-card-opacity) * 0.66));
+      rgba(var(--hover-rgb), min(0.96, calc(var(--glass-card-opacity) * 0.76 + 0.3)));
     border-top-color: rgba(var(--accent-rgb), 0.45);
     border-bottom-color: rgba(var(--accent-rgb), 0.62);
     border-left-color: rgba(var(--accent-rgb), 0.28);
@@ -456,7 +456,7 @@
         rgba(var(--specular-rgb), 0.01) 35%,
         rgba(var(--specular-rgb), 0.07) 100%
       ),
-      rgba(var(--popup-rgb), 0.76);
+      rgba(var(--popup-rgb), 0.91);
     backdrop-filter: blur(36px) saturate(var(--glass-saturation));
     -webkit-backdrop-filter: blur(36px) saturate(var(--glass-saturation));
     border-style: solid;
@@ -481,7 +481,7 @@
         rgba(var(--specular-rgb), 0.01) 45%,
         rgba(var(--specular-rgb), 0.055) 100%
       ),
-      rgba(var(--raised-rgb), 0.56);
+      rgba(var(--raised-rgb), 0.84);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     border-style: solid;
@@ -505,7 +505,7 @@
         rgba(var(--specular-rgb), 0.015) 45%,
         rgba(var(--specular-rgb), 0.065) 100%
       ),
-      rgba(var(--raised-rgb), 0.62);
+      rgba(var(--raised-rgb), 0.88);
     border-top-color: rgba(var(--specular-rgb), 0.24);
     border-bottom-color: rgba(var(--specular-rgb), 0.32);
     border-left-color: rgba(var(--specular-rgb), 0.15);
@@ -520,7 +520,7 @@
         rgba(var(--specular-rgb), 0.01) 40%,
         rgba(var(--specular-rgb), 0.065) 100%
       ),
-      rgba(var(--popup-rgb), 0.78);
+      rgba(var(--popup-rgb), 0.92);
     backdrop-filter: blur(38px) saturate(var(--glass-saturation));
     -webkit-backdrop-filter: blur(38px) saturate(var(--glass-saturation));
     border-left: 1px solid rgba(var(--specular-rgb), 0.24);
@@ -530,7 +530,7 @@
   }
 
   .studio-card {
-    background: rgba(var(--raised-rgb), 0.68);
+    background: rgba(var(--raised-rgb), 0.88);
     border: 1px solid rgba(var(--specular-rgb), 0.18);
     box-shadow:
       inset 0 1px 8px rgba(var(--specular-rgb), 0.07),
@@ -542,16 +542,16 @@
   }
 
   .studio-card-active {
-    background: rgba(var(--raised-rgb), 0.82);
+    background: rgba(var(--raised-rgb), 0.94);
     border: 1.5px solid var(--accent);
     box-shadow:
       inset 0 1px 10px rgba(var(--accent-rgb), 0.18);
   }
 
   .glass-backdrop {
-    background: rgba(var(--shadow-rgb), 0.64);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: rgba(var(--shadow-rgb), 0.74);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
   }
 
   .glass-pill {
@@ -562,7 +562,7 @@
         rgba(var(--specular-rgb), calc(0.015 * var(--glass-rim-opacity))) 50%,
         rgba(var(--specular-rgb), calc(0.075 * var(--glass-rim-opacity))) 100%
       ),
-      rgba(var(--raised-rgb), calc(var(--glass-card-opacity) * 0.46));
+      rgba(var(--raised-rgb), min(0.92, calc(var(--glass-card-opacity) * 0.7 + 0.26)));
     backdrop-filter: blur(16px) saturate(var(--glass-saturation));
     -webkit-backdrop-filter: blur(16px) saturate(var(--glass-saturation));
     border-style: solid;
@@ -692,7 +692,7 @@
 
   :root:not([data-liquid-glass='off'])[data-theme-mode='light'] .glass-modal,
   :root:not([data-liquid-glass='off'])[data-theme-mode='light'] .glass-studio-drawer {
-    background: rgba(255, 255, 255, 0.78);
+    background: rgba(255, 255, 255, 0.91);
     border-color: rgba(255, 255, 255, 0.94);
     box-shadow:
       inset 0 1px 12px rgba(255, 255, 255, 0.85),
@@ -704,7 +704,7 @@
   :root:not([data-liquid-glass='off'])[data-theme-mode='light'] .glass-modal .glass-card,
   :root:not([data-liquid-glass='off'])[data-theme-mode='light'] .glass-studio-drawer .glass-card,
   :root:not([data-liquid-glass='off'])[data-theme-mode='light'] .studio-card {
-    background: rgba(255, 255, 255, 0.68);
+    background: rgba(255, 255, 255, 0.86);
     border-color: rgba(255, 255, 255, 0.88);
     box-shadow:
       inset 0 1px 8px rgba(255, 255, 255, 0.75),
@@ -739,7 +739,7 @@
         transparent 40%,
         rgba(var(--specular-rgb), calc(0.07 * var(--glass-rim-opacity))) 100%
       ),
-      rgba(var(--panel-rgb), calc(var(--glass-panel-opacity) * 0.56));
+      rgba(var(--panel-rgb), min(0.94, calc(var(--glass-panel-opacity) * 0.72 + 0.24)));
     backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
     box-shadow:
@@ -825,7 +825,7 @@
         rgba(var(--specular-rgb), calc(0.015 * var(--glass-rim-opacity))) 48%,
         rgba(var(--specular-rgb), calc(0.07 * var(--glass-rim-opacity))) 100%
       ),
-      rgba(var(--raised-rgb), calc(var(--glass-card-opacity) * 0.52));
+      rgba(var(--raised-rgb), min(0.94, calc(var(--glass-card-opacity) * 0.72 + 0.24)));
     backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
     border-style: solid;
@@ -891,7 +891,7 @@
         rgba(var(--specular-rgb), calc(0.025 * var(--glass-rim-opacity))) 50%,
         rgba(var(--specular-rgb), calc(0.1 * var(--glass-rim-opacity))) 100%
       ),
-      rgba(var(--raised-rgb), calc(var(--glass-card-opacity) * 0.7));
+      rgba(var(--raised-rgb), min(0.95, calc(var(--glass-card-opacity) * 0.76 + 0.34)));
     box-shadow:
       inset 0 1px 10px rgba(var(--accent-rgb), 0.16),
       inset 0 -1px 12px rgba(var(--specular-rgb), 0.14),
@@ -918,8 +918,8 @@
 
   :root:not([data-liquid-glass='off'])[data-theme-mode='light'] .glass-input {
     background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.64) 0%, rgba(255, 255, 255, 0.46) 55%, rgba(255, 255, 255, 0.72) 100%),
-      rgba(var(--raised-rgb), 0.4);
+      linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.66) 55%, rgba(255, 255, 255, 0.86) 100%),
+      rgba(var(--raised-rgb), 0.72);
     border-top-color: rgba(255, 255, 255, 0.92);
     border-bottom-color: rgba(255, 255, 255, 0.96);
     border-left-color: rgba(255, 255, 255, 0.78);
@@ -978,7 +978,7 @@
         rgba(var(--specular-rgb), calc(0.015 * var(--glass-rim-opacity))) 48%,
         rgba(var(--specular-rgb), calc(0.08 * var(--glass-rim-opacity))) 100%
       ),
-      rgba(var(--raised-rgb), calc(var(--glass-card-opacity) * 0.54));
+      rgba(var(--raised-rgb), min(0.92, calc(var(--glass-card-opacity) * 0.72 + 0.28)));
     backdrop-filter: blur(18px) saturate(var(--glass-saturation));
     -webkit-backdrop-filter: blur(18px) saturate(var(--glass-saturation));
     border-style: solid;
@@ -1005,7 +1005,7 @@
         rgba(var(--specular-rgb), calc(0.025 * var(--glass-rim-opacity))) 48%,
         rgba(var(--specular-rgb), calc(0.115 * var(--glass-rim-opacity))) 100%
       ),
-      rgba(var(--hover-rgb), calc(var(--glass-card-opacity) * 0.7));
+      rgba(var(--hover-rgb), min(0.96, calc(var(--glass-card-opacity) * 0.76 + 0.34)));
     border-top-color: rgba(var(--accent-rgb), 0.45);
     border-bottom-color: rgba(var(--accent-rgb), 0.62);
     border-left-color: rgba(var(--accent-rgb), 0.3);
@@ -1015,8 +1015,8 @@
 
   :root:not([data-liquid-glass='off'])[data-theme-mode='light'] .btn-glass {
     background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.5) 55%, rgba(255, 255, 255, 0.8) 100%),
-      rgba(var(--raised-rgb), 0.46);
+      linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.7) 55%, rgba(255, 255, 255, 0.9) 100%),
+      rgba(var(--raised-rgb), 0.76);
     border-color: rgba(255, 255, 255, 0.92);
     box-shadow:
       inset 0 1px 8px rgba(255, 255, 255, 0.8),
