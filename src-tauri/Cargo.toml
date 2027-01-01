@@ -16,7 +16,8 @@ nexo-core.workspace = true
 nexo-crypto.workspace = true
 nexo-sync.workspace = true
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2"] }
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1"
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = [] }

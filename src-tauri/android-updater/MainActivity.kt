@@ -1,5 +1,6 @@
 package dev.nexo.vault
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -20,8 +21,8 @@ class NexoAndroidUpdaterBridge(private val activity: MainActivity) {
   @JavascriptInterface
   fun installApk(filePath: String): String {
     return try {
-      val file = File(filePath)
-      if (!file.exists()) {
+      val sourceFile = File(filePath)
+      if (!sourceFile.exists() || sourceFile.length() == 0L) {
         return "missing"
       }
 
@@ -35,23 +36,38 @@ class NexoAndroidUpdaterBridge(private val activity: MainActivity) {
           addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         activity.runOnUiThread {
-          activity.startActivity(permIntent)
+          try {
+            activity.startActivity(permIntent)
+          } catch (_: Exception) {
+          }
         }
         return "permission_required"
       }
 
-      val uri = FileProvider.getUriForFile(
-        activity,
-        "${activity.packageName}.nexo.fileprovider",
-        file
-      )
+      val authority = "${activity.packageName}.nexo.fileprovider"
+      val uri = try {
+        FileProvider.getUriForFile(activity, authority, sourceFile)
+      } catch (_: IllegalArgumentException) {
+        // Fallback: copy into activity.cacheDir/updates so FileProvider always resolves it
+        val updatesDir = File(activity.cacheDir, "updates").apply { mkdirs() }
+        val safeCopy = File(updatesDir, sourceFile.name)
+        if (sourceFile.canonicalPath != safeCopy.canonicalPath) {
+          sourceFile.copyTo(safeCopy, overwrite = true)
+        }
+        FileProvider.getUriForFile(activity, authority, safeCopy)
+      }
+
       val installIntent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(uri, "application/vnd.android.package-archive")
+        clipData = ClipData.newRawUri("Nexo Update APK", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       }
       activity.runOnUiThread {
-        activity.startActivity(installIntent)
+        try {
+          activity.startActivity(installIntent)
+        } catch (_: Exception) {
+        }
       }
       "ok"
     } catch (e: Exception) {

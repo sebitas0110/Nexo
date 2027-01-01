@@ -413,9 +413,13 @@ class UpdateManager {
             this.onAlertCallback?.('Se requiere permiso para instalar actualizaciones');
             return;
           }
+          if (res && res.startsWith('error:')) {
+            this.installError = `Instalador nativo: ${res.slice(6)}`;
+          }
         }
-        // Safe fallback if Android bridge unavailable
-        this.installMessage = 'Abriendo descarga directa del paquete...';
+        // Safe fallback if Android bridge unavailable or returned error
+        this.installStage = 'ready';
+        this.installMessage = 'Abriendo descarga directa del APK en el navegador...';
         fallbackOpenUrl?.(info.downloadUrl);
         return;
       }

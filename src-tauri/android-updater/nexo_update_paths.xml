@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="nexo_updates" path="updates/" />
+    <cache-path name="nexo_cache" path="." />
+    <files-path name="nexo_files" path="." />
 </paths>

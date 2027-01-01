@@ -78,8 +78,21 @@ pub async fn install_app_update(
         return Err("URL de actualización no autorizada".into());
     }
 
-    // Ensure rustls has ring crypto provider installed (shared with iroh).
+    // Build a self-contained rustls ClientConfig backed by ring + Mozilla webpki-roots.
+    // This avoids rustls-platform-verifier's uninitialized Android JNI panic/abort on mobile
+    // while working identically on Windows and Android.
+    let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
     let _ = rustls::crypto::ring::default_provider().install_default();
+
+    let mut root_store = rustls::RootCertStore::empty();
+    root_store.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+
+    let mut tls_config = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| format!("Error inicializando TLS: {e}"))?
+        .with_root_certificates(root_store)
+        .with_no_client_auth();
+    tls_config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
 
     let safe_ver = sanitize_version(&version);
     let ext = if cfg!(target_os = "android") {
@@ -104,6 +117,7 @@ pub async fn install_app_update(
     );
 
     let client = reqwest::Client::builder()
+        .tls_backend_preconfigured(tls_config)
         .user_agent("Nexo-Updater/0.3")
         .connect_timeout(Duration::from_secs(15))
         .build()
