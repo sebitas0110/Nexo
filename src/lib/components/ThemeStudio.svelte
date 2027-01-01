@@ -302,7 +302,7 @@
 {:else}
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div
-    class="fixed inset-0 z-50 flex justify-end bg-black/25 backdrop-blur-[2px]"
+    class="fixed inset-0 z-50 flex justify-end bg-black/58 backdrop-blur-sm sm:bg-black/38 sm:backdrop-blur-[3px]"
     role="dialog"
     aria-modal="true"
     aria-labelledby="studio-title"
@@ -312,10 +312,13 @@
     }}
   >
     <aside
-      class="glass-modal animate-drawer-in flex h-full w-full max-w-[468px] flex-col !rounded-none border-l sm:!rounded-l-[var(--panel-radius)]"
+      class="glass-studio-drawer animate-drawer-in flex h-full w-full max-w-[468px] flex-col sm:rounded-l-[var(--panel-radius)]"
     >
       <!-- Studio Header -->
-      <div class="safe-top-header flex items-center justify-between gap-2 border-b border-subtle px-5 pb-3.5">
+      <div
+        class="safe-top-header flex items-center justify-between gap-2 border-b px-5 pb-3.5"
+        style="border-color: rgba(var(--panel-border-rgb), 0.32);"
+      >
         <div class="flex min-w-0 items-center gap-2.5">
           <div class="accent-chip flex h-9 w-9 shrink-0 items-center justify-center rounded-xl">
             <Icons name="palette" size={17} />
@@ -352,13 +355,16 @@
       </div>
 
       <!-- Studio Navigation Tabs -->
-      <div class="grid grid-cols-6 gap-1 border-b border-subtle px-3 py-2">
+      <div
+        class="grid grid-cols-6 gap-1.5 border-b px-3 py-2.5"
+        style="border-color: rgba(var(--panel-border-rgb), 0.32); background: rgba(var(--panel-rgb), 0.55);"
+      >
         {#each TABS as tab}
           <button
             type="button"
             class="flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition-all {activeTab === tab.id
               ? 'nav-item-active'
-              : 'nav-item-idle'}"
+              : 'nav-item-idle hover:border-[rgba(var(--panel-border-rgb),0.32)]'}"
             onclick={() => (activeTab = tab.id)}
           >
             <Icons name={tab.icon} size={14} />
@@ -454,10 +460,9 @@
                 {@const c = preset.config.colors}
                 {@const g = preset.config.glass}
                 <div
-                  class="group relative flex flex-col overflow-hidden rounded-2xl border transition-all {isActive
-                    ? 'border-[var(--accent)] ring-2 ring-[rgba(var(--accent-rgb),0.3)]'
-                    : 'border-subtle hover:border-[rgba(var(--accent-rgb),0.45)]'}"
-                  style="background: var(--subtle-fill);"
+                  class="group relative flex flex-col overflow-hidden rounded-2xl transition-all {isActive
+                    ? 'studio-card-active'
+                    : 'studio-card'}"
                 >
                   <button
                     type="button"
@@ -469,8 +474,8 @@
                   >
                     <!-- Live Miniature Theme Preview -->
                     <div
-                      class="relative h-24 w-full overflow-hidden p-2.5"
-                      style="background: linear-gradient(150deg, {c.bgTop} 0%, {c.bgBottom} 100%);"
+                      class="relative h-24 w-full overflow-hidden border-b p-2.5"
+                      style="background: linear-gradient(150deg, {c.bgTop} 0%, {c.bgBottom} 100%); border-color: rgba(var(--panel-border-rgb), 0.28);"
                     >
                       <!-- Mini Ambient Glow -->
                       {#if g.glowIntensity > 0.1}
@@ -521,15 +526,15 @@
                     </div>
 
                     <!-- Card Metadata -->
-                    <div class="flex flex-1 flex-col justify-between p-2.5">
+                    <div class="flex flex-1 flex-col justify-between p-3">
                       <div>
                         <div class="flex items-center justify-between gap-1">
                           <span class="truncate text-xs font-semibold text-theme">{preset.name}</span>
                           {#if isActive}
-                            <Icons name="check" size={13} className="text-accent" />
+                            <Icons name="check" size={14} className="text-accent" />
                           {/if}
                         </div>
-                        <p class="mt-0.5 line-clamp-2 text-[10px] leading-snug text-faint">
+                        <p class="mt-1 line-clamp-2 text-[11px] leading-snug text-muted">
                           {preset.about}
                         </p>
                       </div>
