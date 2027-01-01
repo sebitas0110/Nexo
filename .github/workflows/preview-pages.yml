@@ -44,3 +44,20 @@ jobs:
           git add -A
           git commit -m "chore(preview): deploy Nexo web preview from ${{ github.sha }}"
           git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages:gh-pages
+
+  test-rust-core:
+    name: Verify Rust Core & P2P Tests
+    runs-on: ubuntu-latest
+    env:
+      CARGO_BUILD_JOBS: 4
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run Rust core & P2P tests
+        run: cargo test -p nexo-crypto -p nexo-core -p nexo-sync

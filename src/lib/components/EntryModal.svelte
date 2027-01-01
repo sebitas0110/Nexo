@@ -2,21 +2,24 @@
   import { api } from '../api';
   import type { VaultEntry } from '../types';
   import { evaluatePasswordStrength } from '../utils';
+  import { tagManager } from '../tags.svelte';
   import Icons from './Icons.svelte';
 
   interface Props {
     entry: VaultEntry | null;
+    allEntries: VaultEntry[];
     onClose: () => void;
     onSaved: () => void;
+    onManageTags: () => void;
   }
 
-  let { entry, onClose, onSaved }: Props = $props();
+  let { entry, allEntries, onClose, onSaved, onManageTags }: Props = $props();
 
   let title = $state('');
   let url = $state('');
   let username = $state('');
   let password = $state('');
-  let tagsRaw = $state('');
+  let selectedTags = $state<string[]>([]);
   let notes = $state('');
   let favorite = $state(false);
   let showPassword = $state(false);
@@ -29,12 +32,34 @@
     url = entry?.url ?? '';
     username = entry?.username ?? '';
     password = entry?.password ?? '';
-    tagsRaw = entry?.tags?.join(', ') ?? '';
+    selectedTags = entry?.tags ? [...entry.tags] : [];
     notes = entry?.notes ?? '';
     favorite = entry?.favorite ?? false;
   });
 
+  let availableTags = $derived.by(() => {
+    const base = tagManager.getAvailableTags(allEntries);
+    const merged = new Map<string, string>();
+    for (const t of base) merged.set(t.toLowerCase(), t);
+    for (const t of selectedTags) {
+      if (!merged.has(t.toLowerCase())) merged.set(t.toLowerCase(), t);
+    }
+    return Array.from(merged.values()).sort((a, b) => a.localeCompare(b, 'es'));
+  });
+
   let strength = $derived(evaluatePasswordStrength(password));
+
+  function isTagSelected(tag: string): boolean {
+    return selectedTags.some((t) => t.toLowerCase() === tag.toLowerCase());
+  }
+
+  function toggleTag(tag: string) {
+    if (isTagSelected(tag)) {
+      selectedTags = selectedTags.filter((t) => t.toLowerCase() !== tag.toLowerCase());
+    } else {
+      selectedTags = [...selectedTags, tag];
+    }
+  }
 
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') onClose();
@@ -61,22 +86,13 @@
     saving = true;
     error = '';
     try {
-      const parsedTags = Array.from(
-        new Set(
-          tagsRaw
-            .split(',')
-            .map((t) => t.trim())
-            .filter(Boolean)
-        )
-      );
-
       const payload = {
         title: title.trim(),
         url: url.trim(),
         username: username.trim(),
         password,
         notes: notes.trim(),
-        tags: parsedTags,
+        tags: Array.from(new Set(selectedTags)),
         favorite,
       };
       if (entry) {
@@ -259,21 +275,48 @@
         {/if}
       </div>
 
+      <!-- Tag List Picker (replaces free-text input) -->
       <div>
-        <label for="e-tags" class="mb-1.5 block text-xs font-medium text-muted">
-          Etiquetas <span class="text-faint">(opcional, separadas por coma)</span>
-        </label>
-        <div class="relative">
-          <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint">
-            <Icons name="tag" size={14} />
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-muted">
+            Etiquetas
+            {#if selectedTags.length > 0}
+              <span class="ml-1 font-mono text-[10px] text-accent">
+                ({selectedTags.length} {selectedTags.length === 1 ? 'seleccionada' : 'seleccionadas'})
+              </span>
+            {/if}
           </span>
-          <input
-            id="e-tags"
-            class="glass-input !pl-9"
-            bind:value={tagsRaw}
-            placeholder="Trabajo, Correo, Finanzas..."
-          />
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline"
+            onclick={onManageTags}
+          >
+            <Icons name="settings" size={11} />
+            <span>Editar etiquetas</span>
+          </button>
         </div>
+
+        {#if availableTags.length === 0}
+          <div class="rounded-xl border border-dashed border-subtle bg-subtle px-3 py-3 text-center text-[11px] text-faint">
+            No tienes etiquetas creadas. Pulsa <strong>Editar etiquetas</strong> para crear tu lista en Configuración.
+          </div>
+        {:else}
+          <div class="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-subtle bg-subtle p-2.5">
+            {#each availableTags as tag (tag)}
+              {@const active = isTagSelected(tag)}
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all {active
+                  ? 'nav-item-active'
+                  : 'glass-pill text-muted hover:text-theme'}"
+                onclick={() => toggleTag(tag)}
+              >
+                <Icons name={active ? 'check' : 'tag'} size={11} className={active ? 'text-accent' : 'text-faint'} />
+                <span>{tag}</span>
+              </button>
+            {/each}
+          </div>
+        {/if}
       </div>
 
       <div>

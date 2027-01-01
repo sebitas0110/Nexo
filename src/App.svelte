@@ -8,9 +8,10 @@
   import { themeEngine } from './lib/theme/store.svelte';
   import UnlockScreen from './lib/components/UnlockScreen.svelte';
   import EntryModal from './lib/components/EntryModal.svelte';
+  import EntryPreviewModal from './lib/components/EntryPreviewModal.svelte';
   import SyncModal from './lib/components/SyncModal.svelte';
   import ThemeStudio from './lib/components/ThemeStudio.svelte';
-  import SettingsModal from './lib/components/SettingsModal.svelte';
+  import SettingsModal, { type SettingsTab } from './lib/components/SettingsModal.svelte';
   import NexoLogo from './lib/components/NexoLogo.svelte';
   import Icons from './lib/components/Icons.svelte';
 
@@ -25,11 +26,17 @@
   let copiedKey = $state('');
 
   let editingEntry = $state<VaultEntry | null>(null);
+  let previewingEntryId = $state<string | null>(null);
   let deletingEntry = $state<VaultEntry | null>(null);
   let showEntryModal = $state(false);
   let showSyncModal = $state(false);
   let showThemeStudio = $state(false);
   let showSettingsModal = $state(false);
+  let settingsInitialTab = $state<SettingsTab>('updates');
+
+  let previewingEntry = $derived(
+    previewingEntryId ? entries.find((e) => e.id === previewingEntryId) ?? null : null
+  );
 
   let searchInputEl = $state<HTMLInputElement | null>(null);
 
@@ -103,6 +110,19 @@
   let isGridView = $derived(
     layoutCfg.entriesLayout === 'grid-2' || layoutCfg.entriesLayout === 'grid-3'
   );
+
+  function openSettings(tab: SettingsTab = 'updates') {
+    settingsInitialTab = tab;
+    showSettingsModal = true;
+  }
+
+  async function refreshEntriesAndFilter() {
+    entries = await api.listEntries();
+    if (filterMode !== 'all' && filterMode !== 'favorites') {
+      const stillExists = entries.some((e) => e.tags?.includes(filterMode));
+      if (!stillExists) filterMode = 'all';
+    }
+  }
 
   function showToast(msg: string) {
     toast = msg;
@@ -229,7 +249,7 @@
     {initialized}
     onUnlocked={refreshState}
     onOpenStudio={() => (showThemeStudio = true)}
-    onOpenSettings={() => (showSettingsModal = true)}
+    onOpenSettings={() => openSettings('updates')}
     onOpenUrl={openExternalUrl}
   />
 {:else}
@@ -385,7 +405,7 @@
             <button
               type="button"
               class="btn-glass relative !px-2 !py-2 text-xs"
-              onclick={() => (showSettingsModal = true)}
+              onclick={() => openSettings('updates')}
               title="Configuración y actualizaciones"
             >
               <Icons name="settings" size={14} className="text-accent" />
@@ -414,140 +434,181 @@
 
     <!-- Main Glass Content Stage -->
     <div class="relative z-10 flex min-w-0 flex-1 flex-col">
-      <!-- Sticky Frosted Topbar -->
-      <header class="glass-topbar safe-top-header sticky top-0 z-30 px-4 pb-3 sm:px-6">
-        <div
-          class="mx-auto flex flex-wrap items-center justify-between gap-3"
-          style="max-width: var(--container-max);"
-        >
-          <!-- Mobile / Hidden-Sidebar Brand Mark -->
-          <div class="flex items-center gap-2 {layoutCfg.sidebarPosition === 'hidden' ? 'flex' : 'md:hidden'}">
-            <NexoLogo size={32} glow={true} />
-            <span class="nexo-heading text-sm font-bold">Nexo</span>
-          </div>
+      <!-- Sticky Frosted Topbar (Reformulated spacious mobile layout + sleek desktop bar) -->
+      <header class="glass-topbar safe-top-header sticky top-0 z-30 px-4 pb-3.5 sm:px-6 md:pb-3">
+        <div class="mx-auto" style="max-width: var(--container-max);">
+          <!-- MOBILE / HIDDEN-SIDEBAR ROW 1: Larger Brand + Comfortable Touch Action Bar -->
+          <div
+            class="mb-3.5 flex items-center justify-between gap-3 {layoutCfg.sidebarPosition === 'hidden'
+              ? 'flex'
+              : 'md:hidden'}"
+          >
+            <div class="flex items-center gap-2.5">
+              <NexoLogo size={38} glow={true} />
+              <div>
+                <div class="nexo-heading text-base font-bold leading-tight">Nexo</div>
+                <div class="flex items-center gap-1 text-[10px] text-emerald-400">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                  <span>Bóveda E2E</span>
+                </div>
+              </div>
+            </div>
 
-          <!-- Frosted Search Bar -->
-          <div class="relative min-w-[180px] flex-1 sm:max-w-md">
-            <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint">
-              <Icons name="search" size={15} />
-            </span>
-            <input
-              bind:this={searchInputEl}
-              class="glass-input !py-2 !pl-10 !pr-16 text-xs sm:text-sm"
-              type="search"
-              bind:value={search}
-              placeholder="Buscar sitio, usuario, URL o etiqueta..."
-              aria-label="Buscar credenciales"
-            />
-            {#if search}
+            <div class="flex items-center gap-2">
               <button
                 type="button"
-                class="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1 text-faint hover:bg-subtle hover:text-theme"
-                onclick={() => (search = '')}
-                aria-label="Limpiar búsqueda"
+                class="btn-glass flex h-11 w-11 items-center justify-center !p-0"
+                onclick={() => (showThemeStudio = true)}
+                title="Estudio de Personalización"
+                aria-label="Estudio de Personalización"
               >
-                <Icons name="x" size={13} />
+                <Icons name="palette" size={18} className="text-accent" />
               </button>
-            {:else}
-              <kbd class="glass-pill pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-md px-1.5 py-0.5 font-mono text-[10px] text-faint sm:inline-block">
-                Ctrl K
-              </kbd>
-            {/if}
+              <button
+                type="button"
+                class="btn-glass relative flex h-11 w-11 items-center justify-center !p-0"
+                onclick={() => openSettings('updates')}
+                title="Configuración y etiquetas"
+                aria-label="Configuración y etiquetas"
+              >
+                <Icons name="settings" size={18} className="text-accent" />
+                {#if hasUpdateDot}
+                  <span
+                    class="absolute top-2 right-2 h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
+                  ></span>
+                {/if}
+              </button>
+              <button
+                type="button"
+                class="btn-glass flex h-11 w-11 items-center justify-center !p-0"
+                onclick={() => (showSyncModal = true)}
+                title="Sincronización P2P"
+                aria-label="Sincronización P2P"
+              >
+                <Icons name="sync" size={18} className="text-accent" />
+              </button>
+              <button
+                type="button"
+                class="btn-glass flex h-11 w-11 items-center justify-center !p-0"
+                onclick={handleLock}
+                title="Bloquear bóveda"
+                aria-label="Bloquear bóveda"
+              >
+                <Icons name="lock" size={18} />
+              </button>
+            </div>
           </div>
 
-          <!-- Top Actions -->
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              class="btn-glass !p-2"
-              onclick={() => (showThemeStudio = true)}
-              title="Estudio de Personalización (Ctrl+,)"
-              aria-label="Estudio de Personalización"
-            >
-              <Icons name="palette" size={15} className="text-accent" />
-            </button>
-            <button
-              type="button"
-              class="btn-glass relative !p-2"
-              onclick={() => (showSettingsModal = true)}
-              title="Configuración y actualizaciones"
-              aria-label="Configuración y actualizaciones"
-            >
-              <Icons name="settings" size={15} className="text-accent" />
-              {#if hasUpdateDot}
-                <span
-                  class="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
-                ></span>
+          <!-- SEARCH + PRIMARY CTA ROW (Full-width & larger on mobile, single bar on desktop) -->
+          <div class="flex items-center justify-between gap-2.5 sm:gap-3">
+            <div class="relative min-w-0 flex-1 md:max-w-md">
+              <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint">
+                <Icons name="search" size={16} />
+              </span>
+              <input
+                bind:this={searchInputEl}
+                class="glass-input !py-2.5 !pl-10 !pr-11 text-sm md:!py-2 md:!pr-16"
+                type="search"
+                bind:value={search}
+                placeholder="Buscar sitio, usuario, URL o etiqueta..."
+                aria-label="Buscar credenciales"
+              />
+              {#if search}
+                <button
+                  type="button"
+                  class="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1.5 text-faint hover:bg-subtle hover:text-theme"
+                  onclick={() => (search = '')}
+                  aria-label="Limpiar búsqueda"
+                >
+                  <Icons name="x" size={14} />
+                </button>
+              {:else}
+                <kbd class="glass-pill pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-md px-1.5 py-0.5 font-mono text-[10px] text-faint md:inline-block">
+                  Ctrl K
+                </kbd>
               {/if}
-            </button>
-            <button
-              type="button"
-              class="btn-glass !p-2 {layoutCfg.sidebarPosition === 'hidden' ? '' : 'md:hidden'}"
-              onclick={() => (showSyncModal = true)}
-              title="Sincronización P2P"
-              aria-label="Sincronización P2P"
-            >
-              <Icons name="sync" size={15} className="text-accent" />
-            </button>
-            <button
-              type="button"
-              class="btn-glass !p-2 {layoutCfg.sidebarPosition === 'hidden' ? '' : 'md:hidden'}"
-              onclick={handleLock}
-              title="Bloquear bóveda"
-              aria-label="Bloquear bóveda"
-            >
-              <Icons name="lock" size={15} />
-            </button>
-            <button
-              type="button"
-              class="btn-primary text-xs sm:text-[13px]"
-              onclick={() => {
-                editingEntry = null;
-                showEntryModal = true;
-              }}
-            >
-              <Icons name="plus" size={15} />
-              <span>Nueva</span>
-            </button>
-          </div>
-        </div>
+            </div>
 
-        <!-- Mobile / Hidden-Sidebar Filter Pills -->
-        <div
-          class="mx-auto mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5 {layoutCfg.sidebarPosition === 'hidden'
-            ? ''
-            : 'md:hidden'}"
-          style="max-width: var(--container-max);"
-        >
-          <button
-            type="button"
-            class="shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-all {filterMode === 'all'
-              ? 'nav-item-active'
-              : 'glass-pill text-muted'}"
-            onclick={() => (filterMode = 'all')}
+            <div class="flex shrink-0 items-center gap-2">
+              <!-- Desktop-only quick studio & settings buttons (mobile uses Row 1) -->
+              <button
+                type="button"
+                class="btn-glass hidden !p-2 {layoutCfg.sidebarPosition === 'hidden' ? '' : 'md:inline-flex'}"
+                onclick={() => (showThemeStudio = true)}
+                title="Estudio de Personalización (Ctrl+,)"
+                aria-label="Estudio de Personalización"
+              >
+                <Icons name="palette" size={15} className="text-accent" />
+              </button>
+              <button
+                type="button"
+                class="btn-glass relative hidden !p-2 {layoutCfg.sidebarPosition === 'hidden' ? '' : 'md:inline-flex'}"
+                onclick={() => openSettings('updates')}
+                title="Configuración, etiquetas y actualizaciones"
+                aria-label="Configuración, etiquetas y actualizaciones"
+              >
+                <Icons name="settings" size={15} className="text-accent" />
+                {#if hasUpdateDot}
+                  <span
+                    class="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
+                  ></span>
+                {/if}
+              </button>
+
+              <button
+                type="button"
+                class="btn-primary !px-4 !py-2.5 text-sm md:!px-3.5 md:!py-2 md:text-[13px]"
+                onclick={() => {
+                  editingEntry = null;
+                  showEntryModal = true;
+                }}
+              >
+                <Icons name="plus" size={16} />
+                <span>Nueva</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- MOBILE / HIDDEN-SIDEBAR ROW 3: Clearly separated Filter & Tag Strip -->
+          <div
+            class="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto border-t border-subtle pt-3.5 {layoutCfg.sidebarPosition === 'hidden'
+              ? ''
+              : 'md:hidden'}"
           >
-            Todas ({entries.length})
-          </button>
-          <button
-            type="button"
-            class="shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-all {filterMode === 'favorites'
-              ? 'nav-item-active'
-              : 'glass-pill text-muted'}"
-            onclick={() => (filterMode = 'favorites')}
-          >
-            ★ Favoritas ({favoriteCount})
-          </button>
-          {#each allTags as [tag, count]}
             <button
               type="button"
-              class="shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-all {filterMode === tag
+              class="shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition-all {filterMode === 'all'
                 ? 'nav-item-active'
                 : 'glass-pill text-muted'}"
-              onclick={() => (filterMode = tag)}
+              onclick={() => (filterMode = 'all')}
             >
-              #{tag} ({count})
+              Todas ({entries.length})
             </button>
-          {/each}
+            <button
+              type="button"
+              class="shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition-all {filterMode === 'favorites'
+                ? 'nav-item-active'
+                : 'glass-pill text-muted'}"
+              onclick={() => (filterMode = 'favorites')}
+            >
+              ★ Favoritas ({favoriteCount})
+            </button>
+
+            {#if allTags.length > 0}
+              <span class="mx-0.5 h-5 w-px shrink-0 bg-[var(--subtle-border)]" aria-hidden="true"></span>
+              {#each allTags as [tag, count]}
+                <button
+                  type="button"
+                  class="shrink-0 rounded-full px-3.5 py-2 text-xs font-medium transition-all {filterMode === tag
+                    ? 'nav-item-active'
+                    : 'glass-pill text-muted'}"
+                  onclick={() => (filterMode = tag)}
+                >
+                  #{tag} ({count})
+                </button>
+              {/each}
+            {/if}
+          </div>
         </div>
       </header>
 
@@ -614,7 +675,7 @@
               <button
                 type="button"
                 class="btn-glass !px-2.5 !py-1.5 text-xs"
-                onclick={() => (showSettingsModal = true)}
+                onclick={() => openSettings('updates')}
               >
                 Detalles
               </button>
@@ -723,10 +784,13 @@
         {:else}
           <div class={entriesGridClass}>
             {#each displayEntries as { entry, domain, avatarStyle } (entry.id)}
+              <!-- svelte-ignore a11y_click_events_have_key_events -->
+              <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
               <article
-                class="glass-card group flex flex-col justify-between gap-3 {isGridView
+                class="glass-card group flex cursor-pointer flex-col justify-between gap-3 {isGridView
                   ? ''
                   : 'sm:flex-row sm:items-center'}"
+                onclick={() => (previewingEntryId = entry.id)}
               >
                 <!-- Left Info -->
                 <div class="flex min-w-0 flex-1 items-center gap-3.5">
@@ -776,14 +840,17 @@
                   </div>
                 </div>
 
-                <!-- Right Actions -->
+                <!-- Right Actions (stopPropagation keeps instant 1-tap copy/paste) -->
                 <div class="flex flex-wrap items-center justify-end gap-1.5 sm:shrink-0">
                   <button
                     type="button"
                     class="rounded-lg p-2 transition-colors hover:bg-subtle {entry.favorite
                       ? 'text-accent'
                       : 'text-faint hover:text-accent'}"
-                    onclick={() => toggleFavorite(entry)}
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      toggleFavorite(entry);
+                    }}
                     title={entry.favorite ? 'Quitar de favoritas' : 'Marcar como favorita'}
                     aria-label={entry.favorite ? 'Quitar de favoritas' : 'Marcar como favorita'}
                   >
@@ -796,7 +863,10 @@
                       class="btn-glass !px-2.5 !py-1.5 text-xs {copiedKey === `${entry.id}-user`
                         ? '!border-emerald-400/50 !bg-emerald-500/18 !text-emerald-300'
                         : ''}"
-                      onclick={() => copyText(entry.username, 'Usuario', `${entry.id}-user`)}
+                      onclick={(e) => {
+                        e.stopPropagation();
+                        copyText(entry.username, 'Usuario', `${entry.id}-user`);
+                      }}
                       title="Copiar usuario"
                     >
                       <Icons name={copiedKey === `${entry.id}-user` ? 'check' : 'user'} size={13} />
@@ -811,7 +881,10 @@
                     class="btn-primary !px-3 !py-1.5 text-xs {copiedKey === `${entry.id}-pass`
                       ? '!border-emerald-300/60 !bg-gradient-to-r !from-emerald-300 !to-teal-400 !text-slate-950'
                       : ''}"
-                    onclick={() => copyText(entry.password, 'Contraseña', `${entry.id}-pass`)}
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      copyText(entry.password, 'Contraseña', `${entry.id}-pass`);
+                    }}
                     title="Copiar contraseña"
                   >
                     <Icons name={copiedKey === `${entry.id}-pass` ? 'check' : 'copy'} size={13} />
@@ -821,7 +894,8 @@
                   <button
                     type="button"
                     class="btn-glass !p-2"
-                    onclick={() => {
+                    onclick={(e) => {
+                      e.stopPropagation();
                       editingEntry = entry;
                       showEntryModal = true;
                     }}
@@ -834,7 +908,10 @@
                   <button
                     type="button"
                     class="btn-danger-glass !p-2"
-                    onclick={() => (deletingEntry = entry)}
+                    onclick={(e) => {
+                      e.stopPropagation();
+                      deletingEntry = entry;
+                    }}
                     title="Eliminar credencial"
                     aria-label="Eliminar credencial"
                   >
@@ -850,15 +927,39 @@
 
   </div>
 
+  <!-- Credential Preview Modal (on card tap) -->
+  {#if previewingEntry}
+    <EntryPreviewModal
+      entry={previewingEntry}
+      {copiedKey}
+      onClose={() => (previewingEntryId = null)}
+      onEdit={(target) => {
+        editingEntry = target;
+        showEntryModal = true;
+      }}
+      onDelete={(target) => {
+        deletingEntry = target;
+      }}
+      onToggleFavorite={toggleFavorite}
+      onOpenUrl={openExternalUrl}
+      onCopy={copyText}
+    />
+  {/if}
+
   <!-- Create / Edit Entry Modal -->
   {#if showEntryModal}
     <EntryModal
       entry={editingEntry}
+      allEntries={entries}
       onClose={() => (showEntryModal = false)}
       onSaved={async () => {
         showEntryModal = false;
-        entries = await api.listEntries();
+        await refreshEntriesAndFilter();
         showToast('Credencial cifrada y guardada');
+      }}
+      onManageTags={() => {
+        showEntryModal = false;
+        openSettings('tags');
       }}
     />
   {/if}
@@ -933,10 +1034,13 @@
 {#if showSettingsModal}
   <SettingsModal
     {unlocked}
+    {entries}
+    initialTab={settingsInitialTab}
     onClose={() => (showSettingsModal = false)}
     onOpenUrl={openExternalUrl}
     onOpenStudio={() => (showThemeStudio = true)}
     onOpenSync={() => (showSyncModal = true)}
+    onEntriesChanged={refreshEntriesAndFilter}
     onNotify={(msg) => showToast(msg)}
   />
 {/if}

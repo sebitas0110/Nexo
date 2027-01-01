@@ -74,6 +74,25 @@ impl VaultStorage {
             "ALTER TABLE trusted_peers ADD COLUMN endpoint_addr_json TEXT NOT NULL DEFAULT ''",
             [],
         );
+        // Clean up any legacy duplicate peer rows sharing the same device name,
+        // keeping the most recently synced (or most recently added) entry per device.
+        let _ = conn.execute(
+            "DELETE FROM trusted_peers
+             WHERE TRIM(name) != ''
+               AND node_id NOT IN (
+                 SELECT node_id FROM (
+                   SELECT node_id,
+                          ROW_NUMBER() OVER (
+                            PARTITION BY LOWER(TRIM(name))
+                            ORDER BY COALESCE(last_sync_at, 0) DESC, added_at DESC, node_id DESC
+                          ) AS rn
+                   FROM trusted_peers
+                   WHERE TRIM(name) != ''
+                 )
+                 WHERE rn = 1
+               )",
+            [],
+        );
         Ok(Self { conn })
     }
 
@@ -198,6 +217,16 @@ impl VaultStorage {
     }
 
     pub fn upsert_peer(&self, peer: &TrustedPeer) -> Result<(), StorageError> {
+        let trimmed_name = peer.name.trim();
+        if !trimmed_name.is_empty() {
+            // If the same physical device reconnected with a regenerated node_id,
+            // replace its stale record instead of duplicating it in trusted_peers.
+            self.conn.execute(
+                "DELETE FROM trusted_peers
+                 WHERE LOWER(TRIM(name)) = LOWER(?1) AND node_id != ?2",
+                params![trimmed_name, peer.node_id],
+            )?;
+        }
         self.conn.execute(
             "INSERT INTO trusted_peers (node_id, name, endpoint_addr_json, added_at, last_sync_at)
              VALUES (?1, ?2, ?3, ?4, ?5)

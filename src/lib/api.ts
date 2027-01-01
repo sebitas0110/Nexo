@@ -91,7 +91,7 @@ let previewEntries: VaultEntry[] = [
   },
 ];
 
-const previewPeers: TrustedPeer[] = [
+let previewPeers: TrustedPeer[] = [
   {
     node_id: 'nexo8f3a9c21d4e7b5a190c42e8f1b73d2a6',
     name: 'Pixel / Android (Demo)',
@@ -192,6 +192,9 @@ const previewApi = {
     };
   },
   listPeers: async (): Promise<TrustedPeer[]> => previewPeers.map((p) => ({ ...p })),
+  removePeer: async (nodeId: string): Promise<void> => {
+    previewPeers = previewPeers.filter((p) => p.node_id !== nodeId);
+  },
 
   onVaultSynced: async (_cb: () => void): Promise<UnlistenFn> => () => {},
 };
@@ -220,6 +223,7 @@ const tauriApi = {
   bootstrapFromTicket: (ticketRaw: string, masterPassword: string) =>
     invoke<SyncResult>('bootstrap_from_ticket', { ticketRaw, masterPassword }),
   listPeers: () => invoke<TrustedPeer[]>('list_peers'),
+  removePeer: (nodeId: string) => invoke<void>('remove_peer', { nodeId }),
 
   onVaultSynced: (cb: () => void): Promise<UnlistenFn> =>
     listen('vault-synced', () => cb()),

@@ -222,6 +222,11 @@ impl P2pNode {
         let addr: EndpointAddr = serde_json::from_str(endpoint_addr_json)
             .map_err(|e| SyncError::Iroh(e.to_string()))?;
         let peer_node_id = addr.id.to_string();
+        if peer_node_id == self.node_id() {
+            return Err(SyncError::Iroh(
+                "No puedes sincronizar este dispositivo consigo mismo".into(),
+            ));
+        }
 
         // 1. Snapshot vault_id & VersionVector under brief lock, then release immediately.
         let (vault_id, local_vv) = {
@@ -376,6 +381,11 @@ impl P2pNode {
         let addr: EndpointAddr = serde_json::from_str(endpoint_addr_json)
             .map_err(|e| SyncError::Iroh(e.to_string()))?;
         let peer_node_id = addr.id.to_string();
+        if peer_node_id == self.node_id() {
+            return Err(SyncError::Iroh(
+                "No puedes sincronizar este dispositivo consigo mismo".into(),
+            ));
+        }
 
         let conn = self
             .endpoint

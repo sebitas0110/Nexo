@@ -578,4 +578,32 @@ mod tests {
         let _ = std::fs::remove_file(&p_pc);
         let _ = std::fs::remove_file(&p_mobile);
     }
+
+    #[test]
+    fn reconnecting_same_device_deduplicates_peers() {
+        let p = temp_vault_path("dedup_peers");
+        let vault = Vault::create(&p, "master-pass-123", KdfParams::fast_for_test()).unwrap();
+
+        vault
+            .add_or_update_peer("node-old-1".into(), "Android".into(), "{}".into())
+            .unwrap();
+        vault.mark_peer_synced("node-old-1").unwrap();
+        assert_eq!(vault.list_peers().unwrap().len(), 1);
+
+        // Same device reconnects with a new node_id
+        vault
+            .add_or_update_peer("node-new-2".into(), "android ".into(), "{\"new\":true}".into())
+            .unwrap();
+        let peers = vault.list_peers().unwrap();
+        assert_eq!(peers.len(), 1);
+        assert_eq!(peers[0].node_id, "node-new-2");
+
+        // Another distinct device stays separate
+        vault
+            .add_or_update_peer("node-pc-3".into(), "Mi Laptop".into(), "{}".into())
+            .unwrap();
+        assert_eq!(vault.list_peers().unwrap().len(), 2);
+
+        let _ = std::fs::remove_file(&p);
+    }
 }

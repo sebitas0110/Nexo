@@ -371,6 +371,13 @@ async fn list_peers(state: State<'_, AppState>) -> Result<Vec<TrustedPeer>, Stri
     vault.list_peers().map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+async fn remove_peer(node_id: String, state: State<'_, AppState>) -> Result<(), String> {
+    let guard = state.vault.lock().await;
+    let vault = guard.as_ref().ok_or("La bóveda está bloqueada")?;
+    vault.remove_peer(&node_id).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -407,6 +414,7 @@ pub fn run() {
             sync_trusted_peers,
             bootstrap_from_ticket,
             list_peers,
+            remove_peer,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Nexo");

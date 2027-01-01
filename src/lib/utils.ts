@@ -68,8 +68,10 @@ export function getInitials(title: string): string {
   return clean.slice(0, 2).toUpperCase();
 }
 
-export function formatRelativeTime(epochSeconds: number | null): string {
-  if (!epochSeconds) return 'Nunca';
+export function formatRelativeTime(epochInput: number | null): string {
+  if (!epochInput) return 'Nunca';
+  // Backend stores milliseconds (now_ms); normalize both ms and seconds cleanly.
+  const epochSeconds = epochInput > 1e12 ? Math.floor(epochInput / 1000) : epochInput;
   const diffSec = Math.max(0, Math.floor(Date.now() / 1000) - epochSeconds);
   if (diffSec < 60) return 'Hace instantes';
   if (diffSec < 3600) return `Hace ${Math.floor(diffSec / 60)} min`;

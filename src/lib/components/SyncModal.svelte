@@ -64,6 +64,19 @@
     }
   }
 
+  async function handleRemovePeer(peer: TrustedPeer) {
+    error = '';
+    message = '';
+    try {
+      await api.removePeer(peer.node_id);
+      peers = await api.listPeers();
+      message = `Dispositivo «${peer.name}» desvinculado.`;
+      onSynced();
+    } catch (err) {
+      error = String(err);
+    }
+  }
+
   async function handleSync(e: SubmitEvent) {
     e.preventDefault();
     if (!remoteTicket.trim()) return;
@@ -295,9 +308,20 @@
                       </div>
                     </div>
                   </div>
-                  <span class="glass-pill shrink-0 rounded-full px-2 py-0.5 text-[10px] text-muted">
-                    {formatRelativeTime(peer.last_sync_at)}
-                  </span>
+                  <div class="flex shrink-0 items-center gap-1.5">
+                    <span class="glass-pill rounded-full px-2 py-0.5 text-[10px] text-muted">
+                      {formatRelativeTime(peer.last_sync_at)}
+                    </span>
+                    <button
+                      type="button"
+                      class="rounded-lg p-1.5 text-faint transition-colors hover:bg-rose-500/15 hover:text-rose-400"
+                      onclick={() => handleRemovePeer(peer)}
+                      title="Desvincular este dispositivo"
+                      aria-label="Desvincular dispositivo"
+                    >
+                      <Icons name="trash" size={13} />
+                    </button>
+                  </div>
                 </li>
               {/each}
             </ul>
