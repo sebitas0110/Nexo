@@ -38,7 +38,7 @@
   let showSaveBox = $state(false);
   let newThemeName = $state('');
   let newThemeAbout = $state('');
-  let showCustomGuide = $state(true);
+  let showCustomGuide = $state(false);
   let copiedStarterCss = $state(false);
 
   // Code / Import state
@@ -584,10 +584,15 @@
             {/each}
           </div>
 
-          <!-- Interactive Theme Creation Guide inside "Mis temas" -->
+          <!-- Interactive Theme Creation Guide inside "Mis temas" (collapsed by default) -->
           {#if categoryFilter === 'custom'}
             <section class="glass-card space-y-3 !p-3.5">
-              <div class="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                class="flex w-full cursor-pointer items-center justify-between gap-2 text-left"
+                aria-expanded={showCustomGuide}
+                onclick={() => (showCustomGuide = !showCustomGuide)}
+              >
                 <div class="flex min-w-0 items-center gap-2">
                   <span class="accent-chip flex h-7 w-7 shrink-0 items-center justify-center rounded-lg">
                     <Icons name="wand" size={14} />
@@ -597,18 +602,16 @@
                       Cómo crear tus propios temas
                     </h3>
                     <p class="truncate text-[10px] text-faint">
-                      2 formas: editor visual paso a paso o plantilla .css
+                      Pulsa para ver el instructivo paso a paso o plantilla .css
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
+                <span
                   class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold transition-colors glass-pill text-accent hover:text-theme"
-                  onclick={() => (showCustomGuide = !showCustomGuide)}
                 >
                   {showCustomGuide ? 'Ocultar guía' : 'Ver guía'}
-                </button>
-              </div>
+                </span>
+              </button>
 
               {#if showCustomGuide}
                 <div class="space-y-3 border-t border-subtle pt-3 text-[11px] leading-relaxed text-muted">
@@ -720,7 +723,7 @@
           <!-- Theme Preview Cards Grid -->
           {#if filteredPresets.length === 0}
             <div class="glass-card py-5 text-center text-xs text-muted">
-              Aún no tienes temas guardados aquí. Sigue los pasos de arriba o pulsa
+              Aún no tienes temas guardados aquí. Abre la guía de arriba o pulsa
               <button
                 type="button"
                 class="font-semibold text-accent hover:underline"
