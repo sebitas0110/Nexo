@@ -235,10 +235,10 @@
   function applyShapePreset(kind: 'squircle' | 'capsule' | 'sharp' | 'compact') {
     if (kind === 'squircle') {
       themeEngine.updateGeometry({
-        panelRadius: 24,
-        cardRadius: 18,
-        buttonRadius: 12,
-        inputRadius: 12,
+        panelRadius: 26,
+        cardRadius: 20,
+        buttonRadius: 24,
+        inputRadius: 24,
         avatarRadius: 14,
         gap: 12,
         density: 'normal',
@@ -248,7 +248,7 @@
         panelRadius: 34,
         cardRadius: 24,
         buttonRadius: 30,
-        inputRadius: 18,
+        inputRadius: 24,
         avatarRadius: 24,
         gap: 16,
         density: 'cozy',
@@ -1282,7 +1282,9 @@
             <label class="block space-y-1">
               <div class="flex justify-between text-xs">
                 <span class="text-muted">Esquinas de botones</span>
-                <span class="font-mono text-accent">{cfg.geometry.buttonRadius}px</span>
+                <span class="font-mono text-accent">
+                  {cfg.geometry.buttonRadius >= 24 ? 'Cápsula' : `${cfg.geometry.buttonRadius}px`}
+                </span>
               </div>
               <input
                 type="range"
@@ -1298,7 +1300,9 @@
             <label class="block space-y-1">
               <div class="flex justify-between text-xs">
                 <span class="text-muted">Esquinas de campos de texto</span>
-                <span class="font-mono text-accent">{cfg.geometry.inputRadius}px</span>
+                <span class="font-mono text-accent">
+                  {cfg.geometry.inputRadius >= 22 ? 'Cápsula' : `${cfg.geometry.inputRadius}px`}
+                </span>
               </div>
               <input
                 type="range"

@@ -510,31 +510,31 @@
             </div>
           </div>
 
-          <!-- SEARCH + PRIMARY CTA ROW (Full-width & larger on mobile, single bar on desktop) -->
+          <!-- SEARCH + PRIMARY CTA ROW (Mystify-style Liquid Glass capsule search bar) -->
           <div class="flex items-center justify-between gap-2.5 sm:gap-3">
-            <div class="relative min-w-0 flex-1 md:max-w-md">
-              <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint">
-                <Icons name="search" size={16} />
+            <div class="relative min-w-0 flex-1 md:max-w-lg">
+              <span class="pointer-events-none absolute top-1/2 left-4 z-10 -translate-y-1/2 text-muted opacity-80">
+                <Icons name="search" size={15} />
               </span>
               <input
                 bind:this={searchInputEl}
-                class="glass-input !py-2.5 !pl-10 !pr-11 text-sm md:!py-2 md:!pr-16"
+                class="glass-input !py-2.5 !pl-11 !pr-12 text-sm md:!py-2.5 md:!pr-18"
                 type="search"
                 bind:value={search}
-                placeholder="Buscar sitio, usuario, URL o etiqueta..."
+                placeholder="Buscar en Nexo..."
                 aria-label="Buscar credenciales"
               />
               {#if search}
                 <button
                   type="button"
-                  class="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-md p-1.5 text-faint hover:bg-subtle hover:text-theme"
+                  class="absolute top-1/2 right-3 z-10 -translate-y-1/2 rounded-full p-1 text-faint hover:bg-subtle hover:text-theme"
                   onclick={() => (search = '')}
                   aria-label="Limpiar búsqueda"
                 >
                   <Icons name="x" size={14} />
                 </button>
               {:else}
-                <kbd class="glass-pill pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded-md px-1.5 py-0.5 font-mono text-[10px] text-faint md:inline-block">
+                <kbd class="glass-pill pointer-events-none absolute top-1/2 right-3.5 z-10 hidden -translate-y-1/2 rounded-full px-2 py-0.5 font-mono text-[10px] text-faint md:inline-block">
                   Ctrl K
                 </kbd>
               {/if}

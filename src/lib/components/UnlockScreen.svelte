@@ -225,21 +225,21 @@
           Contraseña maestra
         </label>
         <div class="relative">
-          <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint">
+          <span class="pointer-events-none absolute top-1/2 left-4 z-10 -translate-y-1/2 text-faint">
             <Icons name="key" size={15} />
           </span>
           <input
             id="master-pass"
             type={showPassword ? 'text' : 'password'}
             bind:value={password}
-            class="glass-input !pl-10 !pr-11"
+            class="glass-input !pl-11 !pr-11"
             placeholder={initialized ? 'Ingresa tu contraseña maestra' : 'Mínimo 8 caracteres'}
             autocomplete={initialized ? 'current-password' : 'new-password'}
             required
           />
           <button
             type="button"
-            class="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1.5 text-faint transition-colors hover:bg-subtle hover:text-theme"
+            class="absolute top-1/2 right-3 z-10 -translate-y-1/2 rounded-full p-1.5 text-faint transition-colors hover:bg-subtle hover:text-theme"
             onclick={() => (showPassword = !showPassword)}
             aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
           >
@@ -272,14 +272,14 @@
             Confirmar contraseña maestra
           </label>
           <div class="relative">
-            <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint">
+            <span class="pointer-events-none absolute top-1/2 left-4 z-10 -translate-y-1/2 text-faint">
               <Icons name="shield" size={15} />
             </span>
             <input
               id="confirm-pass"
               type={showPassword ? 'text' : 'password'}
               bind:value={confirmPassword}
-              class="glass-input !pl-10 {passwordsMismatch ? '!border-rose-400/60' : ''}"
+              class="glass-input !pl-11 {passwordsMismatch ? '!border-rose-400/60' : ''}"
               placeholder="Repite tu contraseña maestra"
               autocomplete="new-password"
               required

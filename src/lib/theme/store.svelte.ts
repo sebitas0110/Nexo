@@ -19,7 +19,8 @@ import {
   resolveFontFamily,
 } from './cssCodec';
 
-const STORAGE_KEY = 'nexo.theme.config.v1';
+const STORAGE_KEY = 'nexo.theme.config.v2';
+const LEGACY_STORAGE_KEY = 'nexo.theme.config.v1';
 const CUSTOM_THEMES_KEY = 'nexo.theme.customPresets.v1';
 const CUSTOM_CSS_STYLE_ID = 'nexo-user-custom-css';
 
@@ -114,8 +115,29 @@ function writeStorage(key: string, value: unknown): void {
   }
 }
 
+function loadInitialConfig(): ThemeConfig {
+  const v2 = readStorage<Partial<ThemeConfig>>(STORAGE_KEY);
+  if (v2) return mergeConfig(v2);
+
+  const v1 = readStorage<Partial<ThemeConfig>>(LEGACY_STORAGE_KEY);
+  if (!v1) return cloneThemeConfig(DEFAULT_PRESET);
+
+  const migrated = mergeConfig(v1);
+  // Upgrade legacy v1 12px box inputs/buttons to Mystify capsule defaults unless using a sharp preset
+  const matchingPreset = BUILTIN_PRESETS.find((p) => p.id === migrated.activePresetId);
+  if (
+    migrated.geometry.inputRadius === 12 &&
+    migrated.geometry.buttonRadius === 12 &&
+    matchingPreset
+  ) {
+    migrated.geometry = { ...matchingPreset.config.geometry };
+  }
+  writeStorage(STORAGE_KEY, migrated);
+  return migrated;
+}
+
 class ThemeEngine {
-  config = $state<ThemeConfig>(mergeConfig(readStorage<Partial<ThemeConfig>>(STORAGE_KEY)));
+  config = $state<ThemeConfig>(loadInitialConfig());
   userPresets = $state<ThemePreset[]>(readStorage<ThemePreset[]>(CUSTOM_THEMES_KEY) ?? []);
   private dynamicTimer: ReturnType<typeof setInterval> | null = null;
   private spectrumHue = 42; // starts near Nexo gold
@@ -387,15 +409,17 @@ class ThemeEngine {
     set('--popup', colors.popup);
     set('--popup-rgb', hexToRgbTriplet(colors.popup));
 
-    // Adaptive specular & contrast tokens (automatically invert in light mode like Mystify)
-    set('--specular-rgb', light ? '255, 255, 255' : '255, 255, 255');
+    // Adaptive specular, refraction moat & contrast tokens (Mystify rust-glass meniscus)
+    set('--specular-rgb', '255, 255, 255');
     set('--edge-rgb', light ? '15, 23, 42' : '255, 255, 255');
     set('--shadow-rgb', light ? '15, 23, 42' : '2, 4, 10');
-    set('--input-bg', light ? 'rgba(255, 255, 255, 0.72)' : 'rgba(9, 10, 14, 0.54)');
-    set('--input-bg-focus', light ? 'rgba(255, 255, 255, 0.92)' : 'rgba(12, 14, 20, 0.76)');
-    set('--subtle-fill', light ? 'rgba(15, 23, 42, 0.055)' : 'rgba(255, 255, 255, 0.06)');
+    set('--glass-moat-rgb', light ? '15, 23, 42' : '0, 0, 0');
+    set('--glass-moat-alpha', light ? '0.13' : '0.44');
+    set('--input-bg', light ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.075)');
+    set('--input-bg-focus', light ? 'rgba(255, 255, 255, 0.9)' : 'rgba(255, 255, 255, 0.11)');
+    set('--subtle-fill', light ? 'rgba(15, 23, 42, 0.055)' : 'rgba(255, 255, 255, 0.065)');
     set('--subtle-fill-hover', light ? 'rgba(15, 23, 42, 0.105)' : 'rgba(255, 255, 255, 0.115)');
-    set('--subtle-border', light ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.11)');
+    set('--subtle-border', light ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.14)');
 
     // Glass optical tokens (inspired by rust-glass material.rs)
     const isGlass = glass.liquidGlass;
@@ -438,11 +462,12 @@ class ThemeEngine {
       set('--wallpaper-blur', '0px');
     }
 
-    // Geometry & Spacing
+    // Geometry & Spacing (capsule pill support when buttonRadius >= 24 or inputRadius >= 22)
     set('--panel-radius', `${geometry.panelRadius}px`);
     set('--card-radius', `${geometry.cardRadius}px`);
-    set('--button-radius', `${geometry.buttonRadius}px`);
-    set('--input-radius', `${geometry.inputRadius}px`);
+    set('--button-radius', geometry.buttonRadius >= 24 ? '9999px' : `${geometry.buttonRadius}px`);
+    set('--input-radius', geometry.inputRadius >= 22 ? '9999px' : `${geometry.inputRadius}px`);
+    set('--textarea-radius', `${Math.min(20, geometry.inputRadius)}px`);
     set('--avatar-radius', geometry.avatarRadius >= 24 ? '9999px' : `${geometry.avatarRadius}px`);
     set('--gap', `${geometry.gap}px`);
     set('--sidebar-width', `${geometry.sidebarWidth}px`);

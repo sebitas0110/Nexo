@@ -577,11 +577,11 @@
 
           <form onsubmit={handleAddTag} class="flex gap-2">
             <div class="relative flex-1">
-              <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint">
+              <span class="pointer-events-none absolute top-1/2 left-3.5 z-10 -translate-y-1/2 text-faint">
                 <Icons name="tag" size={14} />
               </span>
               <input
-                class="glass-input !py-2 !pl-9 text-xs"
+                class="glass-input !py-2 !pl-10 text-xs"
                 bind:value={newTagInput}
                 placeholder="Ej. Universidad, Bancos, Juegos..."
                 maxlength="32"

@@ -177,12 +177,12 @@
             Usuario o correo
           </label>
           <div class="relative">
-            <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint">
+            <span class="pointer-events-none absolute top-1/2 left-3.5 z-10 -translate-y-1/2 text-faint">
               <Icons name="user" size={14} />
             </span>
             <input
               id="e-user"
-              class="glass-input !pl-9"
+              class="glass-input !pl-10"
               bind:value={username}
               placeholder="tu@correo.com"
             />
@@ -194,12 +194,12 @@
             Página web (URL)
           </label>
           <div class="relative">
-            <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint">
+            <span class="pointer-events-none absolute top-1/2 left-3.5 z-10 -translate-y-1/2 text-faint">
               <Icons name="globe" size={14} />
             </span>
             <input
               id="e-url"
-              class="glass-input !pl-9"
+              class="glass-input !pl-10"
               bind:value={url}
               placeholder="https://github.com"
             />
@@ -231,7 +231,7 @@
               placeholder="Contraseña"
               required
             />
-            <div class="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5">
+            <div class="absolute top-1/2 right-2.5 z-10 flex -translate-y-1/2 items-center gap-0.5">
               <button
                 type="button"
                 class="rounded-md p-1.5 text-faint transition-colors hover:bg-subtle hover:text-theme"
