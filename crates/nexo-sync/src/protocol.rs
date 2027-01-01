@@ -83,6 +83,17 @@ pub enum SyncMessage {
         ok: bool,
         message: String,
     },
+    /// On-demand encrypted blob request (lazy P2P file transfer — never bloats CRDT).
+    BlobRequest {
+        vault_id: String,
+        blob_hash: String,
+    },
+    /// Encrypted `NXB1` blob response (already authenticated with VaultKey).
+    BlobResponse {
+        found: bool,
+        blob_hash: String,
+        encrypted_blob: Vec<u8>,
+    },
 }
 
 pub async fn write_frame<W>(writer: &mut W, msg: &SyncMessage) -> Result<(), ProtocolError>

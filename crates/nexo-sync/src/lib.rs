@@ -120,92 +120,127 @@ impl P2pNode {
                         return;
                     };
 
-                    if let Ok(SyncMessage::Hello {
-                        vault_id: remote_vault_id,
-                        device_name: remote_name,
-                        endpoint_addr_json: remote_addr_json,
-                        version_vector: remote_vv,
-                    }) = read_frame(&mut recv).await
-                    {
-                        let response = {
-                            let guard = vault_slot.lock().await;
-                            match guard.as_ref() {
-                                None => SyncMessage::Ack {
-                                    ok: false,
-                                    message: "Remote vault is currently locked".into(),
-                                },
-                                Some(vault) => {
-                                    if vault.vault_id() != remote_vault_id {
-                                        SyncMessage::Ack {
-                                            ok: false,
-                                            message: "Vault ID mismatch".into(),
-                                        }
-                                    } else {
-                                        match vault.export_encrypted_sync_payload(&remote_vv) {
-                                            Ok(payload) => SyncMessage::DeltaResponse {
-                                                vault_id: vault.vault_id().to_string(),
-                                                device_name: device_name.clone(),
-                                                version_vector: vault.export_version_vector(),
-                                                encrypted_payload: payload,
+                    match read_frame(&mut recv).await {
+                        Ok(SyncMessage::BlobRequest {
+                            vault_id: remote_vault_id,
+                            blob_hash,
+                        }) => {
+                            let resp = {
+                                let guard = vault_slot.lock().await;
+                                match guard.as_ref() {
+                                    Some(vault) if vault.vault_id() == remote_vault_id => {
+                                        match vault.read_encrypted_blob(&blob_hash) {
+                                            Ok(Some(bytes)) => SyncMessage::BlobResponse {
+                                                found: true,
+                                                blob_hash,
+                                                encrypted_blob: bytes,
                                             },
-                                            Err(e) => SyncMessage::Ack {
-                                                ok: false,
-                                                message: e.to_string(),
+                                            _ => SyncMessage::BlobResponse {
+                                                found: false,
+                                                blob_hash,
+                                                encrypted_blob: Vec::new(),
                                             },
                                         }
                                     }
+                                    _ => SyncMessage::BlobResponse {
+                                        found: false,
+                                        blob_hash,
+                                        encrypted_blob: Vec::new(),
+                                    },
                                 }
-                            }
-                        };
-
-                        if write_frame(&mut send, &response).await.is_err() {
-                            return;
-                        }
-
-                        if matches!(response, SyncMessage::Ack { .. }) {
+                            };
+                            let _ = write_frame(&mut send, &resp).await;
                             let _ = send.finish();
                             let _ = send.stopped().await;
-                            return;
                         }
-
-                        if let Ok(SyncMessage::DeltaPush { encrypted_payload }) =
-                            read_frame(&mut recv).await
-                        {
-                            let ack = {
-                                let mut guard = vault_slot.lock().await;
-                                match guard.as_mut() {
+                        Ok(SyncMessage::Hello {
+                            vault_id: remote_vault_id,
+                            device_name: remote_name,
+                            endpoint_addr_json: remote_addr_json,
+                            version_vector: remote_vv,
+                        }) => {
+                            let response = {
+                                let guard = vault_slot.lock().await;
+                                match guard.as_ref() {
                                     None => SyncMessage::Ack {
                                         ok: false,
-                                        message: "Vault locked during sync".into(),
+                                        message: "Remote vault is currently locked".into(),
                                     },
                                     Some(vault) => {
-                                        match vault.import_encrypted_sync_payload(&encrypted_payload)
-                                        {
-                                            Ok(()) => {
-                                                let _ = vault.add_or_update_peer(
-                                                    peer_id.clone(),
-                                                    remote_name,
-                                                    remote_addr_json,
-                                                );
-                                                let _ = vault.mark_peer_synced(&peer_id);
-                                                on_synced();
-                                                SyncMessage::Ack {
-                                                    ok: true,
-                                                    message: "Synced".into(),
-                                                }
-                                            }
-                                            Err(e) => SyncMessage::Ack {
+                                        if vault.vault_id() != remote_vault_id {
+                                            SyncMessage::Ack {
                                                 ok: false,
-                                                message: e.to_string(),
-                                            },
+                                                message: "Vault ID mismatch".into(),
+                                            }
+                                        } else {
+                                            match vault.export_encrypted_sync_payload(&remote_vv) {
+                                                Ok(payload) => SyncMessage::DeltaResponse {
+                                                    vault_id: vault.vault_id().to_string(),
+                                                    device_name: device_name.clone(),
+                                                    version_vector: vault.export_version_vector(),
+                                                    encrypted_payload: payload,
+                                                },
+                                                Err(e) => SyncMessage::Ack {
+                                                    ok: false,
+                                                    message: e.to_string(),
+                                                },
+                                            }
                                         }
                                     }
                                 }
                             };
-                            let _ = write_frame(&mut send, &ack).await;
-                            let _ = send.finish();
-                            let _ = send.stopped().await;
+
+                            if write_frame(&mut send, &response).await.is_err() {
+                                return;
+                            }
+
+                            if matches!(response, SyncMessage::Ack { .. }) {
+                                let _ = send.finish();
+                                let _ = send.stopped().await;
+                                return;
+                            }
+
+                            if let Ok(SyncMessage::DeltaPush { encrypted_payload }) =
+                                read_frame(&mut recv).await
+                            {
+                                let ack = {
+                                    let mut guard = vault_slot.lock().await;
+                                    match guard.as_mut() {
+                                        None => SyncMessage::Ack {
+                                            ok: false,
+                                            message: "Vault locked during sync".into(),
+                                        },
+                                        Some(vault) => {
+                                            match vault
+                                                .import_encrypted_sync_payload(&encrypted_payload)
+                                            {
+                                                Ok(()) => {
+                                                    let _ = vault.add_or_update_peer(
+                                                        peer_id.clone(),
+                                                        remote_name,
+                                                        remote_addr_json,
+                                                    );
+                                                    let _ = vault.mark_peer_synced(&peer_id);
+                                                    on_synced();
+                                                    SyncMessage::Ack {
+                                                        ok: true,
+                                                        message: "Synced".into(),
+                                                    }
+                                                }
+                                                Err(e) => SyncMessage::Ack {
+                                                    ok: false,
+                                                    message: e.to_string(),
+                                                },
+                                            }
+                                        }
+                                    }
+                                };
+                                let _ = write_frame(&mut send, &ack).await;
+                                let _ = send.finish();
+                                let _ = send.stopped().await;
+                            }
                         }
+                        _ => {}
                     }
                 });
             }
@@ -550,6 +585,58 @@ impl P2pNode {
                 bytes_sent: 0,
             },
         ))
+    }
+
+    /// Request an encrypted `NXB1` blob on demand from a trusted peer over QUIC.
+    pub async fn fetch_blob_from_peer(
+        &self,
+        endpoint_addr_json: &str,
+        vault_id: &str,
+        blob_hash: &str,
+    ) -> Result<Option<Vec<u8>>, SyncError> {
+        let addr: EndpointAddr = serde_json::from_str(endpoint_addr_json)
+            .map_err(|e| SyncError::Iroh(e.to_string()))?;
+        if addr.id.to_string() == self.node_id() {
+            return Ok(None);
+        }
+
+        let conn = tokio::time::timeout(
+            Duration::from_secs(6),
+            self.endpoint.connect(addr, NEXO_ALPN),
+        )
+        .await
+        .map_err(|_| SyncError::Iroh("Tiempo de espera agotado conectando al dispositivo".into()))?
+        .map_err(|e| SyncError::Iroh(e.to_string()))?;
+
+        let (mut send, mut recv) = tokio::time::timeout(Duration::from_secs(6), conn.open_bi())
+            .await
+            .map_err(|_| SyncError::Iroh("Timeout abriendo canal QUIC para archivo".into()))?
+            .map_err(|e| SyncError::Iroh(e.to_string()))?;
+
+        write_frame(
+            &mut send,
+            &SyncMessage::BlobRequest {
+                vault_id: vault_id.to_string(),
+                blob_hash: blob_hash.to_string(),
+            },
+        )
+        .await?;
+        let _ = send.finish();
+
+        let resp = tokio::time::timeout(Duration::from_secs(30), read_frame(&mut recv))
+            .await
+            .map_err(|_| SyncError::Iroh("Timeout descargando archivo cifrado P2P".into()))??;
+
+        conn.close(0u32.into(), b"done");
+
+        match resp {
+            SyncMessage::BlobResponse {
+                found: true,
+                encrypted_blob,
+                ..
+            } => Ok(Some(encrypted_blob)),
+            _ => Ok(None),
+        }
     }
 
     pub async fn close(self) {

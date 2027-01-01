@@ -1,6 +1,7 @@
 export interface VaultSummary {
   vault_id: string;
   entry_count: number;
+  file_count?: number;
   peer_count: number;
 }
 
@@ -57,4 +58,44 @@ export interface TrustedPeer {
   name: string;
   added_at: number;
   last_sync_at: number | null;
+}
+
+export type FileStorageMode = 'p2p' | 'p2p+drive';
+
+export interface VaultFile {
+  id: string;
+  name: string;
+  mime_type: string;
+  size_bytes: number;
+  blob_hash: string;
+  linked_entry_ids: string[];
+  tags: string[];
+  notes: string;
+  favorite: boolean;
+  storage_mode: FileStorageMode | string;
+  drive_synced: boolean;
+  has_local_blob: boolean;
+  created_at: number;
+  updated_at: number;
+  deleted: boolean;
+}
+
+export interface UpdateFileMeta {
+  id: string;
+  name: string;
+  linked_entry_ids: string[];
+  tags: string[];
+  notes: string;
+  favorite: boolean;
+  storage_mode: FileStorageMode | string;
+}
+
+export interface DriveCloudConfig {
+  enabled: boolean;
+  client_id: string;
+  client_secret: string;
+  access_token: string;
+  refresh_token: string;
+  account_email: string;
+  auto_upload: boolean;
 }

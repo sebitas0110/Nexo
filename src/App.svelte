@@ -3,12 +3,14 @@
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { api, isWebPreview } from './lib/api';
   import { CURRENT_VERSION, formatBytes, updateManager } from './lib/updater.svelte';
-  import type { VaultEntry } from './lib/types';
+  import type { VaultEntry, VaultFile } from './lib/types';
   import { formatDomain, getAvatarStyle, getInitials } from './lib/utils';
   import { themeEngine } from './lib/theme/store.svelte';
   import UnlockScreen from './lib/components/UnlockScreen.svelte';
   import EntryModal from './lib/components/EntryModal.svelte';
   import EntryPreviewModal from './lib/components/EntryPreviewModal.svelte';
+  import FileModal from './lib/components/FileModal.svelte';
+  import FilePreviewModal from './lib/components/FilePreviewModal.svelte';
   import SyncModal from './lib/components/SyncModal.svelte';
   import ThemeStudio from './lib/components/ThemeStudio.svelte';
   import SettingsModal, { type SettingsTab } from './lib/components/SettingsModal.svelte';
@@ -19,9 +21,11 @@
   let initialized = $state(false);
   let unlocked = $state(false);
   let entries = $state<VaultEntry[]>([]);
+  let files = $state<VaultFile[]>([]);
+  let driveEnabled = $state(false);
   let peerCount = $state(0);
   let search = $state('');
-  let filterMode = $state<'all' | 'favorites' | string>('all');
+  let filterMode = $state<'all' | 'favorites' | 'files' | string>('all');
   let toast = $state('');
   let copiedKey = $state('');
 
@@ -29,6 +33,13 @@
   let previewingEntryId = $state<string | null>(null);
   let deletingEntry = $state<VaultEntry | null>(null);
   let showEntryModal = $state(false);
+
+  let editingFile = $state<VaultFile | null>(null);
+  let initialFileLinkedEntryIds = $state<string[]>([]);
+  let previewingFileId = $state<string | null>(null);
+  let deletingFile = $state<VaultFile | null>(null);
+  let showFileModal = $state(false);
+
   let showSyncModal = $state(false);
   let showThemeStudio = $state(false);
   let showSettingsModal = $state(false);
@@ -36,6 +47,9 @@
 
   let previewingEntry = $derived(
     previewingEntryId ? entries.find((e) => e.id === previewingEntryId) ?? null : null
+  );
+  let previewingFile = $derived(
+    previewingFileId ? files.find((f) => f.id === previewingFileId) ?? null : null
   );
 
   let searchInputEl = $state<HTMLInputElement | null>(null);
@@ -97,8 +111,33 @@
   let activeSectionTitle = $derived.by(() => {
     if (filterMode === 'all') return 'Todas las credenciales';
     if (filterMode === 'favorites') return 'Favoritas';
+    if (filterMode === 'files') return 'Archivos cifrados';
     return `#${filterMode}`;
   });
+
+  let filteredFiles = $derived.by(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return files;
+    return files.filter((f) => {
+      const linkedTitles = entries
+        .filter((e) => f.linked_entry_ids?.includes(e.id))
+        .map((e) => e.title.toLowerCase());
+      return (
+        f.name.toLowerCase().includes(q) ||
+        f.notes.toLowerCase().includes(q) ||
+        f.tags?.some((t) => t.toLowerCase().includes(q)) ||
+        linkedTitles.some((t) => t.includes(q))
+      );
+    });
+  });
+
+  function getLinkedFilesForEntry(entryId: string): VaultFile[] {
+    return files.filter((f) => f.linked_entry_ids?.includes(entryId));
+  }
+
+  function getLinkedEntriesForFile(file: VaultFile): VaultEntry[] {
+    return entries.filter((e) => file.linked_entry_ids?.includes(e.id));
+  }
 
   let entriesGridClass = $derived.by(() => {
     switch (layoutCfg.entriesLayout) {
@@ -123,8 +162,10 @@
   }
 
   async function refreshEntriesAndFilter() {
-    entries = await api.listEntries();
-    if (filterMode !== 'all' && filterMode !== 'favorites') {
+    const [nextEntries, nextFiles] = await Promise.all([api.listEntries(), api.listFiles()]);
+    entries = nextEntries;
+    files = nextFiles;
+    if (filterMode !== 'all' && filterMode !== 'favorites' && filterMode !== 'files') {
       const stillExists = entries.some((e) => e.tags?.includes(filterMode));
       if (!stillExists) filterMode = 'all';
     }
@@ -143,9 +184,18 @@
     unlocked = st.unlocked;
     peerCount = st.summary?.peer_count ?? 0;
     if (unlocked) {
-      entries = await api.listEntries();
+      const [nextEntries, nextFiles, driveCfg] = await Promise.all([
+        api.listEntries(),
+        api.listFiles(),
+        api.getDriveConfig().catch(() => null),
+      ]);
+      entries = nextEntries;
+      files = nextFiles;
+      driveEnabled = Boolean(driveCfg?.enabled);
     } else {
       entries = [];
+      files = [];
+      driveEnabled = false;
     }
     loading = false;
   }
@@ -159,6 +209,8 @@
       showThemeStudio = !showThemeStudio;
     } else if (e.key === 'Escape' && deletingEntry) {
       deletingEntry = null;
+    } else if (e.key === 'Escape' && deletingFile) {
+      deletingFile = null;
     }
   }
 
@@ -169,11 +221,14 @@
     api
       .onVaultSynced(() => {
         if (unlocked) {
-          Promise.all([api.listEntries(), api.getVaultState()]).then(([list, st]) => {
-            entries = list;
-            peerCount = st.summary?.peer_count ?? peerCount;
-            showToast('Bóveda sincronizada por P2P');
-          });
+          Promise.all([api.listEntries(), api.listFiles(), api.getVaultState()]).then(
+            ([list, fileList, st]) => {
+              entries = list;
+              files = fileList;
+              peerCount = st.summary?.peer_count ?? peerCount;
+              showToast('Bóveda sincronizada por P2P');
+            }
+          );
         }
       })
       .then((fn) => (unlisten = fn));
@@ -229,22 +284,35 @@
     const target = deletingEntry;
     deletingEntry = null;
     await api.deleteEntry(target.id);
-    entries = await api.listEntries();
-    showToast(`"${target.title}" eliminada`);
+    await refreshEntriesAndFilter();
+    showToast(`"${target.title}" eliminada (archivos vinculados conservados)`);
+  }
+
+  async function confirmDeleteFile() {
+    if (!deletingFile) return;
+    const target = deletingFile;
+    deletingFile = null;
+    await api.deleteFile(target.id);
+    files = await api.listFiles();
+    showToast(`Archivo «${target.name}» eliminado`);
   }
 
   async function handleLock() {
     await api.lockVault();
     unlocked = false;
     entries = [];
+    files = [];
     search = '';
     filterMode = 'all';
     showThemeStudio = false;
     showSettingsModal = false;
     showEntryModal = false;
+    showFileModal = false;
     showSyncModal = false;
     previewingEntryId = null;
+    previewingFileId = null;
     deletingEntry = null;
+    deletingFile = null;
   }
 </script>
 
@@ -348,6 +416,26 @@
               </span>
               <span class="glass-pill rounded-full px-2 py-0.5 text-[11px] tabular-nums text-muted">
                 {favoriteCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition-all {filterMode === 'files'
+                ? 'nav-item-active'
+                : 'nav-item-idle'}"
+              onclick={() => (filterMode = 'files')}
+            >
+              <span class="flex items-center gap-2.5">
+                <Icons
+                  name="folder"
+                  size={15}
+                  className={filterMode === 'files' ? 'text-accent' : 'text-faint'}
+                />
+                <span>Archivos</span>
+              </span>
+              <span class="glass-pill rounded-full px-2 py-0.5 text-[11px] tabular-nums text-muted">
+                {files.length}
               </span>
             </button>
           </nav>
@@ -541,17 +629,32 @@
             </div>
 
             <div class="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                class="btn-primary !px-4 !py-2.5 text-sm md:!px-3.5 md:!py-2 md:text-[13px]"
-                onclick={() => {
-                  editingEntry = null;
-                  showEntryModal = true;
-                }}
-              >
-                <Icons name="plus" size={16} />
-                <span>Nueva</span>
-              </button>
+              {#if filterMode === 'files'}
+                <button
+                  type="button"
+                  class="btn-primary !px-4 !py-2.5 text-sm md:!px-3.5 md:!py-2 md:text-[13px]"
+                  onclick={() => {
+                    editingFile = null;
+                    initialFileLinkedEntryIds = [];
+                    showFileModal = true;
+                  }}
+                >
+                  <Icons name="upload" size={16} />
+                  <span>Subir archivo</span>
+                </button>
+              {:else}
+                <button
+                  type="button"
+                  class="btn-primary !px-4 !py-2.5 text-sm md:!px-3.5 md:!py-2 md:text-[13px]"
+                  onclick={() => {
+                    editingEntry = null;
+                    showEntryModal = true;
+                  }}
+                >
+                  <Icons name="plus" size={16} />
+                  <span>Nueva</span>
+                </button>
+              {/if}
             </div>
           </div>
 
@@ -578,6 +681,15 @@
               onclick={() => (filterMode = 'favorites')}
             >
               ★ Favoritas ({favoriteCount})
+            </button>
+            <button
+              type="button"
+              class="shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition-all {filterMode === 'files'
+                ? 'nav-item-active'
+                : 'glass-pill text-muted'}"
+              onclick={() => (filterMode = 'files')}
+            >
+              Archivos ({files.length})
             </button>
 
             {#if allTags.length > 0}
@@ -717,43 +829,187 @@
               {activeSectionTitle}
             </h1>
             <p class="text-xs text-faint">
-              {filteredEntries.length}
-              {filteredEntries.length === 1 ? 'credencial' : 'credenciales'}
+              {#if filterMode === 'files'}
+                {filteredFiles.length}
+                {filteredFiles.length === 1 ? 'archivo cifrado' : 'archivos cifrados'}
+                · Blobs independientes de nexo.db
+              {:else}
+                {filteredEntries.length}
+                {filteredEntries.length === 1 ? 'credencial' : 'credenciales'}
+              {/if}
               {#if search.trim()}
                 para «{search.trim()}»
               {/if}
             </p>
           </div>
 
-          <!-- Quick View Switcher -->
-          <div class="glass-pill hidden items-center gap-0.5 rounded-xl p-0.5 sm:inline-flex">
+          {#if filterMode === 'files'}
             <button
               type="button"
-              class="rounded-lg p-1.5 transition-all {layoutCfg.entriesLayout === 'list' || layoutCfg.entriesLayout === 'compact'
-                ? 'nav-item-active'
-                : 'text-faint hover:text-theme'}"
-              onclick={() => themeEngine.updateLayout({ entriesLayout: 'list' })}
-              title="Vista de lista"
-              aria-label="Vista de lista"
+              class="btn-glass !px-3 !py-1.5 text-xs"
+              onclick={() => openSettings('cloud')}
+              title="Configurar espejo cifrado opcional en Google Drive (appDataFolder)"
             >
-              <Icons name="list" size={14} />
+              <Icons name="cloud" size={14} className="text-accent" />
+              <span>{driveEnabled ? 'Drive cifrado: ON' : 'Nube Drive: OFF (Solo P2P)'}</span>
             </button>
-            <button
-              type="button"
-              class="rounded-lg p-1.5 transition-all {isGridView
-                ? 'nav-item-active'
-                : 'text-faint hover:text-theme'}"
-              onclick={() => themeEngine.updateLayout({ entriesLayout: 'grid-2' })}
-              title="Vista de cuadrícula"
-              aria-label="Vista de cuadrícula"
-            >
-              <Icons name="grid" size={14} />
-            </button>
-          </div>
+          {:else}
+            <!-- Quick View Switcher -->
+            <div class="glass-pill hidden items-center gap-0.5 rounded-xl p-0.5 sm:inline-flex">
+              <button
+                type="button"
+                class="rounded-lg p-1.5 transition-all {layoutCfg.entriesLayout === 'list' || layoutCfg.entriesLayout === 'compact'
+                  ? 'nav-item-active'
+                  : 'text-faint hover:text-theme'}"
+                onclick={() => themeEngine.updateLayout({ entriesLayout: 'list' })}
+                title="Vista de lista"
+                aria-label="Vista de lista"
+              >
+                <Icons name="list" size={14} />
+              </button>
+              <button
+                type="button"
+                class="rounded-lg p-1.5 transition-all {isGridView
+                  ? 'nav-item-active'
+                  : 'text-faint hover:text-theme'}"
+                onclick={() => themeEngine.updateLayout({ entriesLayout: 'grid-2' })}
+                title="Vista de cuadrícula"
+                aria-label="Vista de cuadrícula"
+              >
+                <Icons name="grid" size={14} />
+              </button>
+            </div>
+          {/if}
         </div>
 
-        <!-- Entries List / Grid or Empty State -->
-        {#if filteredEntries.length === 0}
+        <!-- ENCRYPTED FILES LIBRARY VIEW -->
+        {#if filterMode === 'files'}
+          {#if filteredFiles.length === 0}
+            <div class="glass-panel flex flex-col items-center justify-center px-6 py-14 text-center">
+              <div class="accent-chip mb-4 flex h-14 w-14 items-center justify-center rounded-2xl">
+                <Icons name={files.length === 0 ? 'folder' : 'search'} size={26} />
+              </div>
+              <h2 class="nexo-heading text-base font-semibold">
+                {files.length === 0 ? 'Tu cofre de archivos cifrados está listo' : 'Sin archivos coincidentes'}
+              </h2>
+              <p class="mt-1.5 max-w-md text-xs leading-relaxed text-muted">
+                {files.length === 0
+                  ? 'Sube imágenes, PDFs, ZIPs o llaves .pem cifrados localmente por bloques (XChaCha20). Puedes vincular cada archivo a 0, 1 o varias contraseñas sin duplicarlo.'
+                  : 'Prueba con otro nombre, etiqueta o nombre de credencial vinculada.'}
+              </p>
+              <button
+                type="button"
+                class="btn-primary mt-5 text-xs"
+                onclick={() => {
+                  editingFile = null;
+                  initialFileLinkedEntryIds = [];
+                  showFileModal = true;
+                }}
+              >
+                <Icons name="upload" size={15} />
+                <span>Subir primer archivo cifrado</span>
+              </button>
+            </div>
+          {:else}
+            <div class="entries-container grid grid-cols-1 sm:grid-cols-2">
+              {#each filteredFiles as file (file.id)}
+                {@const linkedList = getLinkedEntriesForFile(file)}
+                <!-- svelte-ignore a11y_click_events_have_key_events -->
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+                <article
+                  class="glass-card group flex cursor-pointer flex-col justify-between gap-3"
+                  onclick={() => (previewingFileId = file.id)}
+                >
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                      <div class="accent-chip flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
+                        <Icons name={file.mime_type.startsWith('image/') ? 'image' : 'file'} size={20} />
+                      </div>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <h3 class="truncate text-sm font-semibold text-theme">{file.name}</h3>
+                          {#if file.favorite}
+                            <Icons name="star-filled" size={12} className="text-accent" />
+                          {/if}
+                        </div>
+                        <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px]">
+                          <span class="font-mono text-muted">
+                            {formatBytes(file.size_bytes) || `${file.size_bytes} B`}
+                          </span>
+                          <span class="text-faint">·</span>
+                          <span class={file.has_local_blob ? 'text-emerald-400' : 'text-amber-300'}>
+                            {file.has_local_blob ? 'Local cifrado' : 'Bajo demanda'}
+                          </span>
+                          {#if file.drive_synced}
+                            <span class="accent-chip inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.2 font-semibold">
+                              <Icons name="cloud" size={9} />
+                              <span>Drive</span>
+                            </span>
+                          {/if}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        class="btn-glass !p-1.5"
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          editingFile = file;
+                          initialFileLinkedEntryIds = [];
+                          showFileModal = true;
+                        }}
+                        title="Editar archivo y vínculos"
+                        aria-label="Editar archivo"
+                      >
+                        <Icons name="edit" size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-danger-glass !p-1.5"
+                        onclick={(e) => {
+                          e.stopPropagation();
+                          deletingFile = file;
+                        }}
+                        title="Eliminar archivo"
+                        aria-label="Eliminar archivo"
+                      >
+                        <Icons name="trash" size={13} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {#if file.notes}
+                    <p class="line-clamp-2 text-xs text-muted">{file.notes}</p>
+                  {/if}
+
+                  <!-- Linked Credentials Chips (N:M) -->
+                  <div class="flex flex-wrap items-center gap-1.5 border-t border-subtle pt-2.5">
+                    {#if linkedList.length === 0}
+                      <span class="text-[10px] text-faint">Archivo independiente · Sin claves vinculadas</span>
+                    {:else}
+                      {#each linkedList as linkedEntry (linkedEntry.id)}
+                        <button
+                          type="button"
+                          class="glass-pill inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium text-theme hover:border-[var(--accent)]"
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            previewingEntryId = linkedEntry.id;
+                          }}
+                          title="Abrir credencial vinculada"
+                        >
+                          <Icons name="key" size={10} className="text-accent" />
+                          <span class="max-w-[120px] truncate">{linkedEntry.title}</span>
+                        </button>
+                      {/each}
+                    {/if}
+                  </div>
+                </article>
+              {/each}
+            </div>
+          {/if}
+        {:else if filteredEntries.length === 0}
           <div class="glass-panel flex flex-col items-center justify-center px-6 py-14 text-center">
             <div class="accent-chip mb-4 flex h-14 w-14 items-center justify-center rounded-2xl">
               <Icons name={entries.length === 0 ? 'shield' : 'search'} size={26} />
@@ -941,6 +1197,7 @@
   {#if previewingEntry}
     <EntryPreviewModal
       entry={previewingEntry}
+      linkedFiles={getLinkedFilesForEntry(previewingEntry.id)}
       {copiedKey}
       onClose={() => (previewingEntryId = null)}
       onEdit={(target) => {
@@ -953,6 +1210,14 @@
       onToggleFavorite={toggleFavorite}
       onOpenUrl={openExternalUrl}
       onCopy={copyText}
+      onOpenFile={(targetFile) => {
+        previewingFileId = targetFile.id;
+      }}
+      onAttachFile={(targetEntry) => {
+        editingFile = null;
+        initialFileLinkedEntryIds = [targetEntry.id];
+        showFileModal = true;
+      }}
     />
   {/if}
 
@@ -961,6 +1226,7 @@
     <EntryModal
       entry={editingEntry}
       allEntries={entries}
+      allFiles={files}
       onClose={() => (showEntryModal = false)}
       onSaved={async () => {
         showEntryModal = false;
@@ -974,13 +1240,108 @@
     />
   {/if}
 
+  <!-- Encrypted File Upload / Edit Modal -->
+  {#if showFileModal}
+    <FileModal
+      file={editingFile}
+      {entries}
+      initialLinkedEntryIds={initialFileLinkedEntryIds}
+      {driveEnabled}
+      onClose={() => {
+        showFileModal = false;
+        editingFile = null;
+        initialFileLinkedEntryIds = [];
+      }}
+      onSaved={async (saved) => {
+        files = await api.listFiles();
+        showToast(`Archivo «${saved.name}» cifrado y guardado`);
+      }}
+      onOpenDriveSettings={() => openSettings('cloud')}
+    />
+  {/if}
+
+  <!-- Encrypted File Safe In-Memory Preview Modal -->
+  {#if previewingFile}
+    <FilePreviewModal
+      file={previewingFile}
+      {entries}
+      {driveEnabled}
+      onClose={() => (previewingFileId = null)}
+      onEdit={(target) => {
+        editingFile = target;
+        initialFileLinkedEntryIds = [];
+        showFileModal = true;
+      }}
+      onDelete={(target) => {
+        deletingFile = target;
+      }}
+      onOpenEntry={(targetEntry) => {
+        previewingEntryId = targetEntry.id;
+      }}
+      onFileUpdated={async () => {
+        files = await api.listFiles();
+      }}
+      onNotify={(msg) => showToast(msg)}
+    />
+  {/if}
+
+  <!-- Delete File Confirmation Modal -->
+  {#if deletingFile}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div
+      class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="delete-file-title"
+      tabindex="-1"
+      onclick={(e) => {
+        if (e.target === e.currentTarget) deletingFile = null;
+      }}
+    >
+      <div class="glass-modal animate-modal-in w-full max-w-sm p-6">
+        <div class="mb-3 flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-rose-400/30 bg-rose-500/15 text-rose-400">
+            <Icons name="trash" size={18} />
+          </div>
+          <div>
+            <h2 id="delete-file-title" class="nexo-heading text-sm font-semibold">
+              Eliminar archivo cifrado
+            </h2>
+            <p class="text-xs text-faint">Se quitarán sus vínculos en todas las credenciales</p>
+          </div>
+        </div>
+        <p class="mb-5 text-xs leading-relaxed text-muted">
+          ¿Seguro que deseas eliminar <strong class="text-theme">«{deletingFile.name}»</strong> de tu bóveda?
+        </p>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" class="btn-glass text-xs" onclick={() => (deletingFile = null)}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn-danger-glass !bg-rose-500/25 !text-rose-100 text-xs font-semibold"
+            onclick={confirmDeleteFile}
+          >
+            <Icons name="trash" size={13} />
+            <span>Eliminar</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  {/if}
+
   <!-- P2P Sync Modal -->
   {#if showSyncModal}
     <SyncModal
       onClose={() => (showSyncModal = false)}
       onSynced={async () => {
-        const [list, st] = await Promise.all([api.listEntries(), api.getVaultState()]);
+        const [list, fileList, st] = await Promise.all([
+          api.listEntries(),
+          api.listFiles(),
+          api.getVaultState(),
+        ]);
         entries = list;
+        files = fileList;
         peerCount = st.summary?.peer_count ?? peerCount;
       }}
     />
@@ -1051,6 +1412,9 @@
     onOpenStudio={() => (showThemeStudio = true)}
     onOpenSync={() => (showSyncModal = true)}
     onEntriesChanged={refreshEntriesAndFilter}
+    onDriveConfigChanged={(cfg) => {
+      driveEnabled = cfg.enabled;
+    }}
     onNotify={(msg) => showToast(msg)}
   />
 {/if}

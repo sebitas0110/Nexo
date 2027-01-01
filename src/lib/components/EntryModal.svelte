@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api } from '../api';
-  import type { VaultEntry } from '../types';
+  import type { VaultEntry, VaultFile } from '../types';
   import { evaluatePasswordStrength } from '../utils';
   import { tagManager } from '../tags.svelte';
   import Icons from './Icons.svelte';
@@ -8,18 +8,20 @@
   interface Props {
     entry: VaultEntry | null;
     allEntries: VaultEntry[];
+    allFiles?: VaultFile[];
     onClose: () => void;
     onSaved: () => void;
     onManageTags: () => void;
   }
 
-  let { entry, allEntries, onClose, onSaved, onManageTags }: Props = $props();
+  let { entry, allEntries, allFiles = [], onClose, onSaved, onManageTags }: Props = $props();
 
   let title = $state('');
   let url = $state('');
   let username = $state('');
   let password = $state('');
   let selectedTags = $state<string[]>([]);
+  let selectedFileIds = $state<string[]>([]);
   let notes = $state('');
   let favorite = $state(false);
   let showPassword = $state(false);
@@ -33,9 +35,20 @@
     username = entry?.username ?? '';
     password = entry?.password ?? '';
     selectedTags = entry?.tags ? [...entry.tags] : [];
+    selectedFileIds = entry
+      ? allFiles.filter((f) => f.linked_entry_ids?.includes(entry.id)).map((f) => f.id)
+      : [];
     notes = entry?.notes ?? '';
     favorite = entry?.favorite ?? false;
   });
+
+  function toggleLinkedFile(fileId: string) {
+    if (selectedFileIds.includes(fileId)) {
+      selectedFileIds = selectedFileIds.filter((id) => id !== fileId);
+    } else {
+      selectedFileIds = [...selectedFileIds, fileId];
+    }
+  }
 
   let availableTags = $derived.by(() => {
     const base = tagManager.getAvailableTags(allEntries);
@@ -95,10 +108,12 @@
         tags: Array.from(new Set(selectedTags)),
         favorite,
       };
-      if (entry) {
-        await api.updateEntry({ id: entry.id, ...payload });
-      } else {
-        await api.createEntry(payload);
+      const savedEntry = entry
+        ? await api.updateEntry({ id: entry.id, ...payload })
+        : await api.createEntry(payload);
+
+      if (allFiles.length > 0) {
+        await api.setEntryLinkedFiles(savedEntry.id, selectedFileIds);
       }
       onSaved();
     } catch (err) {
@@ -318,6 +333,32 @@
           </div>
         {/if}
       </div>
+
+      {#if allFiles.length > 0}
+        <div>
+          <div class="mb-1.5 flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-muted">
+              Archivos vinculados ({selectedFileIds.length})
+            </span>
+            <span class="text-[10px] text-faint">Reutiliza archivos sin duplicarlos</span>
+          </div>
+          <div class="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-subtle bg-subtle p-2.5">
+            {#each allFiles as file (file.id)}
+              {@const linked = selectedFileIds.includes(file.id)}
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-all {linked
+                  ? 'nav-item-active'
+                  : 'glass-pill text-muted hover:text-theme'}"
+                onclick={() => toggleLinkedFile(file.id)}
+              >
+                <Icons name={linked ? 'check' : 'paperclip'} size={10} className={linked ? 'text-accent' : ''} />
+                <span class="max-w-[160px] truncate">{file.name}</span>
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/if}
 
       <div>
         <label for="e-notes" class="mb-1.5 block text-xs font-medium text-muted">

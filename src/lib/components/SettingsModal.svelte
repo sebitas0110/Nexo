@@ -6,12 +6,13 @@
     getPlatformLabel,
     updateManager,
   } from '../updater.svelte';
+  import { api } from '../api';
   import { tagManager } from '../tags.svelte';
   import { themeEngine } from '../theme/store.svelte';
-  import type { VaultEntry } from '../types';
+  import type { DriveCloudConfig, VaultEntry } from '../types';
   import Icons from './Icons.svelte';
 
-  export type SettingsTab = 'updates' | 'tags';
+  export type SettingsTab = 'updates' | 'tags' | 'cloud';
 
   interface Props {
     unlocked: boolean;
@@ -22,6 +23,7 @@
     onOpenStudio: () => void;
     onOpenSync?: () => void;
     onEntriesChanged?: () => Promise<void> | void;
+    onDriveConfigChanged?: (cfg: DriveCloudConfig) => void;
     onNotify?: (msg: string) => void;
   }
 
@@ -34,6 +36,7 @@
     onOpenStudio,
     onOpenSync,
     onEntriesChanged,
+    onDriveConfigChanged,
     onNotify,
   }: Props = $props();
 
@@ -48,9 +51,70 @@
   let tagFeedback = $state('');
   let tagError = $state('');
 
+  // Optional Zero-Knowledge Google Drive (`drive.appdata`) state
+  let driveCfg = $state<DriveCloudConfig>({
+    enabled: false,
+    client_id: '',
+    client_secret: '',
+    access_token: '',
+    refresh_token: '',
+    account_email: '',
+    auto_upload: false,
+  });
+  let driveBusy = $state(false);
+  let driveFeedback = $state('');
+  let driveError = $state('');
+
   $effect(() => {
     activeTab = initialTab;
   });
+
+  $effect(() => {
+    if (unlocked) {
+      api
+        .getDriveConfig()
+        .then((cfg) => {
+          driveCfg = cfg;
+        })
+        .catch(() => {});
+    }
+  });
+
+  async function handleSaveDriveConfig(e: SubmitEvent) {
+    e.preventDefault();
+    driveBusy = true;
+    driveError = '';
+    driveFeedback = '';
+    try {
+      await api.saveDriveConfig(driveCfg);
+      onDriveConfigChanged?.({ ...driveCfg });
+      driveFeedback = driveCfg.enabled
+        ? 'Conector Google Drive cifrado guardado dentro de tu bóveda.'
+        : 'Conector Google Drive desactivado (modo P2P puro activo).';
+      onNotify?.('Configuración de Nube Drive guardada');
+    } catch (err) {
+      driveError = err instanceof Error ? err.message : String(err);
+    } finally {
+      driveBusy = false;
+    }
+  }
+
+  async function handleTestDrive() {
+    driveBusy = true;
+    driveError = '';
+    driveFeedback = '';
+    try {
+      await api.saveDriveConfig(driveCfg);
+      onDriveConfigChanged?.({ ...driveCfg });
+      const blobCount = await api.testDriveConnection();
+      driveFeedback = `Conexión verificada con appDataFolder (${blobCount} blob(s) cifrados en Drive).`;
+      onNotify?.('Conexión con Google Drive verificada');
+    } catch (err) {
+      driveError = err instanceof Error ? err.message : String(err);
+    } finally {
+      driveBusy = false;
+    }
+  }
 
   let prefs = $derived(updateManager.prefs);
   let status = $derived(updateManager.status);
@@ -218,26 +282,36 @@
     </div>
 
     <!-- Settings Tabs -->
-    <div class="mb-5 grid grid-cols-2 gap-1.5 rounded-xl border border-subtle bg-subtle p-1">
+    <div class="mb-5 grid grid-cols-3 gap-1.5 rounded-xl border border-subtle bg-subtle p-1">
       <button
         type="button"
-        class="flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-all {activeTab === 'updates'
+        class="flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-all {activeTab === 'updates'
           ? 'nav-item-active'
           : 'nav-item-idle'}"
         onclick={() => (activeTab = 'updates')}
       >
         <Icons name="bell" size={14} />
-        <span>Actualizaciones</span>
+        <span class="truncate">Updates</span>
       </button>
       <button
         type="button"
-        class="flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-all {activeTab === 'tags'
+        class="flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-all {activeTab === 'tags'
           ? 'nav-item-active'
           : 'nav-item-idle'}"
         onclick={() => (activeTab = 'tags')}
       >
         <Icons name="tag" size={14} />
-        <span>Etiquetas ({managedTags.length})</span>
+        <span class="truncate">Etiquetas ({managedTags.length})</span>
+      </button>
+      <button
+        type="button"
+        class="flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-all {activeTab === 'cloud'
+          ? 'nav-item-active'
+          : 'nav-item-idle'}"
+        onclick={() => (activeTab = 'cloud')}
+      >
+        <Icons name="cloud" size={14} />
+        <span class="truncate">Nube Drive</span>
       </button>
     </div>
 
@@ -560,7 +634,7 @@
           </button>
         </section>
       </div>
-    {:else}
+    {:else if activeTab === 'tags'}
       <!-- ================================================================ -->
       <!-- TAB 2: GESTIÓN DE ETIQUETAS                                       -->
       <!-- ================================================================ -->
@@ -698,6 +772,157 @@
           {/if}
         </section>
       </div>
+    {:else}
+      <!-- ================================================================ -->
+      <!-- TAB 3: NUBE GOOGLE DRIVE CIFRADA (OPCIONAL · ZERO-KNOWLEDGE)     -->
+      <!-- ================================================================ -->
+      <form onsubmit={handleSaveDriveConfig} class="space-y-4">
+        <section class="glass-card space-y-2.5 !p-4">
+          <div class="flex items-start gap-2.5">
+            <span class="accent-chip flex h-8 w-8 shrink-0 items-center justify-center rounded-xl">
+              <Icons name="shield" size={15} />
+            </span>
+            <div class="space-y-1">
+              <h3 class="text-xs font-bold tracking-wider text-theme uppercase">
+                Almacén ciego en Google Drive (Opcional)
+              </h3>
+              <p class="text-[11px] leading-relaxed text-muted">
+                Desactivado por defecto. Si lo activas, Nexo cifra cada archivo localmente en bloques (<code class="text-accent">XChaCha20-Poly1305</code>) y sube únicamente blobs opacos <code class="text-accent">&lt;hash&gt;.nxb</code> a la carpeta oculta <code class="text-theme">appDataFolder</code> (scope mínimo <code class="text-theme">drive.appdata</code>). Google nunca ve nombres reales ni contenido.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={driveCfg.enabled}
+            class="flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition-all {driveCfg.enabled
+              ? 'nav-item-active'
+              : 'glass-pill text-muted'}"
+            onclick={() => (driveCfg.enabled = !driveCfg.enabled)}
+          >
+            <div>
+              <div class="text-xs font-semibold text-theme">Activar espejo cifrado en Google Drive</div>
+              <div class="text-[10px] text-faint">
+                Permite descargar archivos grandes bajo demanda sin tener la PC encendida
+              </div>
+            </div>
+            <span class="shrink-0 text-[10px] font-bold uppercase">
+              {driveCfg.enabled ? 'ON' : 'OFF'}
+            </span>
+          </button>
+
+          {#if driveCfg.enabled}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={driveCfg.auto_upload}
+              class="flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-left transition-all {driveCfg.auto_upload
+                ? 'nav-item-active'
+                : 'glass-pill text-muted'}"
+              onclick={() => (driveCfg.auto_upload = !driveCfg.auto_upload)}
+            >
+              <div>
+                <div class="text-xs font-medium text-theme">Subir nuevos archivos automáticamente</div>
+                <div class="text-[10px] text-faint">
+                  Sube copia cifrada a appDataFolder al agregar archivos
+                </div>
+              </div>
+              <span class="shrink-0 text-[10px] font-bold uppercase">
+                {driveCfg.auto_upload ? 'ON' : 'OFF'}
+              </span>
+            </button>
+          {/if}
+        </section>
+
+        {#if driveCfg.enabled}
+          <section class="glass-card space-y-3 !p-4">
+            <div class="text-[11px] font-bold tracking-wider text-faint uppercase">
+              Credenciales OAuth (`drive.appdata` · cifradas en bóveda)
+            </div>
+
+            <div>
+              <label for="drv-email" class="mb-1 block text-[11px] font-medium text-muted">
+                Cuenta Google (referencia)
+              </label>
+              <input
+                id="drv-email"
+                class="glass-input !py-2 text-xs"
+                bind:value={driveCfg.account_email}
+                placeholder="tu.correo@gmail.com"
+              />
+            </div>
+
+            <div>
+              <label for="drv-token" class="mb-1 block text-[11px] font-medium text-muted">
+                Access Token OAuth (scope <code class="text-accent">https://www.googleapis.com/auth/drive.appdata</code>)
+              </label>
+              <input
+                id="drv-token"
+                type="password"
+                class="glass-input !py-2 font-mono text-xs"
+                bind:value={driveCfg.access_token}
+                placeholder="ya29.a0..."
+              />
+            </div>
+
+            <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label for="drv-refresh" class="mb-1 block text-[11px] font-medium text-muted">
+                  Refresh Token <span class="text-faint">(opcional)</span>
+                </label>
+                <input
+                  id="drv-refresh"
+                  type="password"
+                  class="glass-input !py-2 font-mono text-xs"
+                  bind:value={driveCfg.refresh_token}
+                  placeholder="1//0..."
+                />
+              </div>
+              <div>
+                <label for="drv-cid" class="mb-1 block text-[11px] font-medium text-muted">
+                  OAuth Client ID <span class="text-faint">(opcional)</span>
+                </label>
+                <input
+                  id="drv-cid"
+                  class="glass-input !py-2 font-mono text-xs"
+                  bind:value={driveCfg.client_id}
+                  placeholder="xxxx.apps.googleusercontent.com"
+                />
+              </div>
+            </div>
+          </section>
+        {/if}
+
+        {#if driveError}
+          <div class="rounded-xl border border-rose-400/35 bg-rose-500/12 px-3 py-2 text-xs text-rose-300">
+            {driveError}
+          </div>
+        {/if}
+        {#if driveFeedback}
+          <div class="rounded-xl border border-emerald-400/35 bg-emerald-500/12 px-3 py-2 text-xs text-emerald-300">
+            {driveFeedback}
+          </div>
+        {/if}
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          {#if driveCfg.enabled}
+            <button
+              type="button"
+              class="btn-glass text-xs"
+              disabled={driveBusy}
+              onclick={handleTestDrive}
+            >
+              <Icons name="sync" size={13} className={driveBusy ? 'animate-spin' : ''} />
+              <span>Probar conexión</span>
+            </button>
+          {/if}
+          <button type="submit" class="btn-primary text-xs" disabled={driveBusy}>
+            <Icons name="save" size={13} />
+            <span>Guardar configuración</span>
+          </button>
+        </div>
+      </form>
     {/if}
 
     <!-- APARIENCIA RÁPIDA: VIDRIO LÍQUIDO UNIVERSAL -->

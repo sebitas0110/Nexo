@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { VaultEntry } from '../types';
+  import type { VaultEntry, VaultFile } from '../types';
+  import { formatBytes } from '../updater.svelte';
   import {
     evaluatePasswordStrength,
     formatDomain,
@@ -11,23 +12,29 @@
 
   interface Props {
     entry: VaultEntry;
+    linkedFiles?: VaultFile[];
     onClose: () => void;
     onEdit: (entry: VaultEntry) => void;
     onDelete: (entry: VaultEntry) => void;
     onToggleFavorite: (entry: VaultEntry) => Promise<void> | void;
     onOpenUrl: (url: string) => void;
     onCopy: (text: string, label: string, keyId: string) => Promise<void> | void;
+    onOpenFile?: (file: VaultFile) => void;
+    onAttachFile?: (entry: VaultEntry) => void;
     copiedKey: string;
   }
 
   let {
     entry,
+    linkedFiles = [],
     onClose,
     onEdit,
     onDelete,
     onToggleFavorite,
     onOpenUrl,
     onCopy,
+    onOpenFile,
+    onAttachFile,
     copiedKey,
   }: Props = $props();
 
@@ -209,6 +216,53 @@
           {/each}
         </div>
       {/if}
+
+      <!-- Bidirectional Linked Encrypted Files -->
+      <div class="glass-card space-y-2 !p-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-faint uppercase">
+            <Icons name="paperclip" size={12} />
+            <span>Archivos vinculados ({linkedFiles.length})</span>
+          </span>
+          {#if onAttachFile}
+            <button
+              type="button"
+              class="text-[11px] font-semibold text-accent hover:underline"
+              onclick={() => {
+                onClose();
+                onAttachFile?.(entry);
+              }}
+            >
+              + Subir y vincular
+            </button>
+          {/if}
+        </div>
+
+        {#if linkedFiles.length === 0}
+          <p class="text-[11px] text-faint">
+            Sin archivos vinculados. Puedes enlazar archivos existentes al editar o subir uno nuevo.
+          </p>
+        {:else}
+          <div class="flex flex-wrap gap-1.5">
+            {#each linkedFiles as file (file.id)}
+              <button
+                type="button"
+                class="btn-glass !px-2.5 !py-1 text-xs"
+                onclick={() => {
+                  onClose();
+                  onOpenFile?.(file);
+                }}
+              >
+                <Icons name={file.mime_type.startsWith('image/') ? 'image' : 'file'} size={12} className="text-accent" />
+                <span class="max-w-[170px] truncate">{file.name}</span>
+                <span class="font-mono text-[10px] text-faint">
+                  {formatBytes(file.size_bytes) || `${file.size_bytes}B`}
+                </span>
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
 
       <!-- Notes -->
       {#if entry.notes && entry.notes.trim()}

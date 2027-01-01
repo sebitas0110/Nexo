@@ -1,12 +1,15 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type {
+  DriveCloudConfig,
   NewEntry,
   PairingPayload,
   SyncResult,
   TrustedPeer,
   UpdateEntry,
+  UpdateFileMeta,
   VaultEntry,
+  VaultFile,
   VaultStateInfo,
   VaultSummary,
 } from './types';
@@ -122,6 +125,91 @@ let previewPeers: TrustedPeer[] = [
   },
 ];
 
+let previewDriveConfig: DriveCloudConfig = {
+  enabled: false,
+  client_id: '',
+  client_secret: '',
+  access_token: '',
+  refresh_token: '',
+  account_email: '',
+  auto_upload: false,
+};
+
+const previewFileBlobs = new Map<string, string>([
+  [
+    'file-demo-1',
+    btoa(
+      'NEXO RECOVERY CODES (DEMO)\n==========================\n1. NX94-K2LP-88QM\n2. VR71-ZP3C-44WT\n3. HD62-BM9X-15YV\n\nCifrado localmente con XChaCha20-Poly1305 (bloques 1 MiB).'
+    ),
+  ],
+  [
+    'file-demo-2',
+    btoa(
+      '-----BEGIN OPENSSH PRIVATE KEY-----\nDEMO-KEY-CIFRADA-EN-BOVEDA-NEXO\nVinculada tanto a GitHub como a Panel Empresarial CRM.\n-----END OPENSSH PRIVATE KEY-----'
+    ),
+  ],
+  [
+    'file-demo-3',
+    btoa(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="240" viewBox="0 0 420 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#24272E"/><stop offset="100%" stop-color="#111216"/></linearGradient></defs><rect width="420" height="240" rx="20" fill="url(#g)" stroke="#F7C325" stroke-width="2"/><text x="28" y="54" fill="#F7C325" font-family="sans-serif" font-size="14" font-weight="bold">DOCUMENTO CIFRADO (DEMO)</text><text x="28" y="96" fill="#FFFFFF" font-family="sans-serif" font-size="22" font-weight="bold">Identidad Oficial</text><text x="28" y="132" fill="#D6D8DE" font-family="monospace" font-size="13">ID: NEXO-0048-9921</text><text x="28" y="164" fill="#8E929B" font-family="sans-serif" font-size="12">Previsualización segura en memoria · Sin copia en disco</text></svg>`
+    ),
+  ],
+]);
+
+let previewFiles: VaultFile[] = [
+  {
+    id: 'file-demo-1',
+    name: 'Codigos_Recuperacion_2FA.txt',
+    mime_type: 'text/plain',
+    size_bytes: 178,
+    blob_hash: '7c9e2a41b8d3f05e12c4a6b9e0d3f1a8c2e5b7d9f0a1c3e5b7d9f1a3c5e7b9d1',
+    linked_entry_ids: ['demo-1', 'demo-2'],
+    tags: ['Dev', 'Seguridad'],
+    notes: 'Códigos de respaldo compartidos entre GitHub y Correo.',
+    favorite: true,
+    storage_mode: 'p2p',
+    drive_synced: false,
+    has_local_blob: true,
+    created_at: nowSec() - 86400 * 6,
+    updated_at: nowSec() - 3600,
+    deleted: false,
+  },
+  {
+    id: 'file-demo-2',
+    name: 'Llave_SSH_Produccion.pem',
+    mime_type: 'text/plain',
+    size_bytes: 146,
+    blob_hash: 'a4f19c8e2b7d03a6c9e1f4b2d8a0c5e7f9b1d3a5c7e9f1b3d5a7c9e1f3b5d7a9',
+    linked_entry_ids: ['demo-1', 'demo-3'],
+    tags: ['Dev', 'Trabajo'],
+    notes: 'Usada en despliegues de GitHub y servidor CRM.',
+    favorite: false,
+    storage_mode: 'p2p+drive',
+    drive_synced: true,
+    has_local_blob: true,
+    created_at: nowSec() - 86400 * 12,
+    updated_at: nowSec() - 7200,
+    deleted: false,
+  },
+  {
+    id: 'file-demo-3',
+    name: 'Documento_Identidad_Demo.svg',
+    mime_type: 'image/svg+xml',
+    size_bytes: 584,
+    blob_hash: 'e1d2c3b4a5968778695a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e',
+    linked_entry_ids: ['demo-4'],
+    tags: ['Personal', 'Finanzas'],
+    notes: 'Escaneo cifrado reutilizable en bancos y trámites.',
+    favorite: false,
+    storage_mode: 'p2p',
+    drive_synced: false,
+    has_local_blob: true,
+    created_at: nowSec() - 86400 * 3,
+    updated_at: nowSec() - 1800,
+    deleted: false,
+  },
+];
+
 const DEMO_QR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21" shape-rendering="crispEdges"><rect width="21" height="21" fill="#ffffff"/><path fill="#16171B" d="M1 1h7v7H1zM2 2v5h5V2zM3 3h3v3H3zM13 1h7v7h-7zM14 2v5h5V2zM15 3h3v3h-3zM1 13h7v7H1zM2 14v5h5v-5zM3 15h3v3H3zM9 2h2v2H9zM10 5h2v2h-2zM9 9h3v3H9zM13 10h2v2h-2zM16 9h3v2h-3zM10 13h2v3h-2zM14 14h2v2h-2zM17 13h2v4h-2zM13 18h5v2h-5zM9 18h2v2H9zM2 9h2v2H2zM5 10h3v2H5z"/></svg>`;
 
 function generateDemoPassword(length: number): string {
@@ -137,6 +225,7 @@ function previewSummary(): VaultSummary {
   return {
     vault_id: 'nexo-web-preview',
     entry_count: previewEntries.length,
+    file_count: previewFiles.length,
     peer_count: previewPeers.length,
   };
 }
@@ -182,8 +271,130 @@ const previewApi = {
   },
   deleteEntry: async (id: string): Promise<void> => {
     previewEntries = previewEntries.filter((e) => e.id !== id);
+    // Detach deleted entry from linked files without deleting those files
+    previewFiles = previewFiles.map((f) => ({
+      ...f,
+      linked_entry_ids: f.linked_entry_ids.filter((eid) => eid !== id),
+    }));
   },
   generatePassword: async (length = 20): Promise<string> => generateDemoPassword(length),
+
+  // Encrypted Files Library (Web Preview Demo)
+  listFiles: async (): Promise<VaultFile[]> =>
+    previewFiles.map((f) => ({
+      ...f,
+      linked_entry_ids: [...f.linked_entry_ids],
+      tags: [...f.tags],
+    })),
+  uploadFileBase64: async (args: {
+    name: string;
+    mimeType: string;
+    dataBase64: string;
+    linkedEntryIds: string[];
+    tags: string[];
+    notes: string;
+    storageMode: string;
+  }): Promise<VaultFile> => {
+    const ts = nowSec();
+    const rawLen = Math.floor((args.dataBase64.length * 3) / 4);
+    const hash = Array.from(args.name + rawLen + ts)
+      .reduce((acc, ch) => ((acc * 31 + ch.charCodeAt(0)) >>> 0), 7)
+      .toString(16)
+      .padStart(16, 'a')
+      .repeat(4)
+      .slice(0, 64);
+    const created: VaultFile = {
+      id: `file-${Date.now().toString(36)}`,
+      name: args.name,
+      mime_type: args.mimeType || 'application/octet-stream',
+      size_bytes: rawLen,
+      blob_hash: hash,
+      linked_entry_ids: [...new Set(args.linkedEntryIds)],
+      tags: [...new Set(args.tags)],
+      notes: args.notes,
+      favorite: false,
+      storage_mode: args.storageMode === 'p2p+drive' ? 'p2p+drive' : 'p2p',
+      drive_synced: previewDriveConfig.enabled && (args.storageMode === 'p2p+drive' || previewDriveConfig.auto_upload),
+      has_local_blob: true,
+      created_at: ts,
+      updated_at: ts,
+      deleted: false,
+    };
+    previewFileBlobs.set(created.id, args.dataBase64);
+    previewFiles = [created, ...previewFiles];
+    return { ...created };
+  },
+  updateFileMeta: async (input: UpdateFileMeta): Promise<VaultFile> => {
+    const ts = nowSec();
+    const idx = previewFiles.findIndex((f) => f.id === input.id);
+    if (idx === -1) throw new Error('Archivo no encontrado');
+    const updated: VaultFile = {
+      ...previewFiles[idx],
+      ...input,
+      linked_entry_ids: [...new Set(input.linked_entry_ids)],
+      tags: [...new Set(input.tags)],
+      updated_at: ts,
+    };
+    previewFiles = previewFiles.map((f, i) => (i === idx ? updated : f));
+    return { ...updated };
+  },
+  setEntryLinkedFiles: async (entryId: string, fileIds: string[]): Promise<void> => {
+    const desired = new Set(fileIds);
+    previewFiles = previewFiles.map((f) => {
+      const has = f.linked_entry_ids.includes(entryId);
+      const want = desired.has(f.id);
+      if (want && !has) {
+        return { ...f, linked_entry_ids: [...f.linked_entry_ids, entryId], updated_at: nowSec() };
+      }
+      if (!want && has) {
+        return {
+          ...f,
+          linked_entry_ids: f.linked_entry_ids.filter((id) => id !== entryId),
+          updated_at: nowSec(),
+        };
+      }
+      return f;
+    });
+  },
+  deleteFile: async (id: string): Promise<void> => {
+    previewFiles = previewFiles.filter((f) => f.id !== id);
+    previewFileBlobs.delete(id);
+  },
+  fetchFileBlob: async (id: string): Promise<VaultFile> => {
+    await new Promise((r) => setTimeout(r, 380));
+    const idx = previewFiles.findIndex((f) => f.id === id);
+    if (idx === -1) throw new Error('Archivo no encontrado');
+    const updated = { ...previewFiles[idx], has_local_blob: true };
+    previewFiles = previewFiles.map((f, i) => (i === idx ? updated : f));
+    return { ...updated };
+  },
+  readFileBytesBase64: async (id: string): Promise<string> => {
+    const existing = previewFileBlobs.get(id);
+    if (existing) return existing;
+    return btoa('Archivo cifrado de demostración en Nexo Vista Previa Web.');
+  },
+  getDriveConfig: async (): Promise<DriveCloudConfig> => ({ ...previewDriveConfig }),
+  saveDriveConfig: async (config: DriveCloudConfig): Promise<void> => {
+    previewDriveConfig = { ...config };
+  },
+  testDriveConnection: async (): Promise<number> => {
+    await new Promise((r) => setTimeout(r, 420));
+    if (!previewDriveConfig.enabled) {
+      throw new Error('Activa primero el conector de Google Drive cifrado.');
+    }
+    return previewFiles.filter((f) => f.drive_synced).length;
+  },
+  syncFileToDrive: async (id: string): Promise<VaultFile> => {
+    if (!previewDriveConfig.enabled) {
+      throw new Error('Activa Google Drive cifrado en Configuración → Nube Drive primero.');
+    }
+    await new Promise((r) => setTimeout(r, 420));
+    const idx = previewFiles.findIndex((f) => f.id === id);
+    if (idx === -1) throw new Error('Archivo no encontrado');
+    const updated = { ...previewFiles[idx], drive_synced: true, storage_mode: 'p2p+drive' };
+    previewFiles = previewFiles.map((f, i) => (i === idx ? updated : f));
+    return { ...updated };
+  },
 
   getPairingPayload: async (): Promise<PairingPayload> => ({
     ticket: 'nx1:preview-demo-ticket-p2p-quic-no-real-keys',
@@ -283,6 +494,36 @@ const tauriApi = {
     invoke<SyncResult>('bootstrap_from_ticket', { ticketRaw, masterPassword }),
   listPeers: () => invoke<TrustedPeer[]>('list_peers'),
   removePeer: (nodeId: string) => invoke<void>('remove_peer', { nodeId }),
+
+  listFiles: () => invoke<VaultFile[]>('list_files'),
+  uploadFileBase64: (args: {
+    name: string;
+    mimeType: string;
+    dataBase64: string;
+    linkedEntryIds: string[];
+    tags: string[];
+    notes: string;
+    storageMode: string;
+  }) =>
+    invoke<VaultFile>('upload_file_base64', {
+      name: args.name,
+      mimeType: args.mimeType,
+      dataBase64: args.dataBase64,
+      linkedEntryIds: args.linkedEntryIds,
+      tags: args.tags,
+      notes: args.notes,
+      storageMode: args.storageMode,
+    }),
+  updateFileMeta: (input: UpdateFileMeta) => invoke<VaultFile>('update_file_meta', { input }),
+  setEntryLinkedFiles: (entryId: string, fileIds: string[]) =>
+    invoke<void>('set_entry_linked_files', { entryId, fileIds }),
+  deleteFile: (id: string) => invoke<void>('delete_file', { id }),
+  fetchFileBlob: (id: string) => invoke<VaultFile>('fetch_file_blob', { id }),
+  readFileBytesBase64: (id: string) => invoke<string>('read_file_bytes_base64', { id }),
+  getDriveConfig: () => invoke<DriveCloudConfig>('get_drive_config'),
+  saveDriveConfig: (config: DriveCloudConfig) => invoke<void>('save_drive_config', { config }),
+  testDriveConnection: () => invoke<number>('test_drive_connection'),
+  syncFileToDrive: (id: string) => invoke<VaultFile>('sync_file_to_drive', { id }),
 
   onVaultSynced: (cb: () => void): Promise<UnlistenFn> =>
     listen('vault-synced', () => cb()),
