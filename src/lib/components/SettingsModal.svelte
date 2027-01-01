@@ -7,6 +7,7 @@
     updateManager,
   } from '../updater.svelte';
   import { tagManager } from '../tags.svelte';
+  import { themeEngine } from '../theme/store.svelte';
   import type { VaultEntry } from '../types';
   import Icons from './Icons.svelte';
 
@@ -63,6 +64,7 @@
   let installTotal = $derived(updateManager.installTotal);
   let installMessage = $derived(updateManager.installMessage);
   let installError = $derived(updateManager.installError);
+  let liquidGlassEnabled = $derived(themeEngine.config.glass.liquidGlass);
   let platformLabel = getPlatformLabel();
 
   let managedTags = $derived.by(() => {
@@ -698,8 +700,40 @@
       </div>
     {/if}
 
-    <!-- ACCESOS RÁPIDOS -->
-    <section class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-subtle pt-4">
+    <!-- APARIENCIA RÁPIDA: VIDRIO LÍQUIDO UNIVERSAL -->
+    <section class="mt-5 space-y-3 border-t border-subtle pt-4">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={liquidGlassEnabled}
+        class="flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition-all {liquidGlassEnabled
+          ? 'nav-item-active'
+          : 'glass-pill text-muted'}"
+        onclick={() => {
+          const enabled = themeEngine.toggleLiquidGlass();
+          onNotify?.(
+            enabled
+              ? 'Vidrio Líquido activado para todos los temas'
+              : 'Vidrio Líquido desactivado (modo sólido)'
+          );
+        }}
+      >
+        <div class="flex min-w-0 items-center gap-2.5">
+          <Icons name="droplet" size={15} className="text-accent" />
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-theme">Vidrio Líquido en todos los temas</div>
+            <div class="truncate text-[10px] text-faint">
+              Activa o desactiva la interfaz de cristal translúcido en cualquier tema
+            </div>
+          </div>
+        </div>
+        <span class="shrink-0 text-[10px] font-bold uppercase">
+          {liquidGlassEnabled ? 'ON' : 'OFF'}
+        </span>
+      </button>
+
+      <!-- ACCESOS RÁPIDOS -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -728,14 +762,15 @@
         {/if}
       </div>
 
-      <button
-        type="button"
-        class="btn-glass text-xs"
-        onclick={() => onOpenUrl(REPO_RELEASES_URL)}
-      >
-        <span>Ver releases</span>
-        <Icons name="external" size={13} />
-      </button>
+        <button
+          type="button"
+          class="btn-glass text-xs"
+          onclick={() => onOpenUrl(REPO_RELEASES_URL)}
+        >
+          <span>Ver releases</span>
+          <Icons name="external" size={13} />
+        </button>
+      </div>
     </section>
   </div>
 </div>

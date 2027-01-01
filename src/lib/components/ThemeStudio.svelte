@@ -15,7 +15,6 @@
     ListStyle,
     MotionMode,
     SidebarPosition,
-    SurfaceMode,
     ThemeCategory,
     ThemeColors,
     TitleCase,
@@ -70,7 +69,7 @@
   const CATEGORY_FILTERS: Array<{ id: 'all' | ThemeCategory; label: string }> = [
     { id: 'all', label: 'Todos' },
     { id: 'nexo', label: 'Logo Nexo' },
-    { id: 'glass', label: 'Liquid Glass' },
+    { id: 'glass', label: 'Atmósfera' },
     { id: 'dark', label: 'Oscuros' },
     { id: 'light', label: 'Claros' },
     { id: 'special', label: 'Especiales' },
@@ -379,6 +378,88 @@
         <!-- TAB 1: GALERÍA DE TEMAS                                         -->
         <!-- ============================================================== -->
         {#if activeTab === 'gallery'}
+          <!-- Universal Liquid Glass Switch (applies to ALL themes) -->
+          <section
+            class="rounded-2xl border p-3.5 transition-all"
+            style="border-color: {cfg.glass.liquidGlass ? 'rgba(var(--accent-rgb), 0.55)' : 'rgba(var(--panel-border-rgb), 0.36)'}; background: {cfg.glass.liquidGlass ? 'rgba(var(--accent-rgb), 0.09)' : 'rgba(var(--raised-rgb), 0.72)'};"
+          >
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex min-w-0 items-center gap-2.5">
+                <span class="accent-chip flex h-8 w-8 shrink-0 items-center justify-center rounded-xl">
+                  <Icons name="droplet" size={15} />
+                </span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-theme">Vidrio Líquido</span>
+                    <span
+                      class="rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase {cfg.glass.liquidGlass
+                        ? 'accent-chip'
+                        : 'glass-pill text-faint'}"
+                    >
+                      {cfg.glass.liquidGlass ? 'Activo' : 'Inactivo'}
+                    </span>
+                  </div>
+                  <p class="truncate text-[11px] text-muted">
+                    Funciona en todos los temas ({allPresets.length} disponibles)
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={cfg.glass.liquidGlass}
+                aria-label="Activar o desactivar Vidrio Líquido en todos los temas"
+                class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full border p-0.5 transition-colors"
+                style="background: {cfg.glass.liquidGlass ? 'var(--accent)' : 'rgba(var(--panel-rgb), 0.9)'}; border-color: {cfg.glass.liquidGlass ? 'var(--accent)' : 'rgba(var(--panel-border-rgb), 0.5)'};"
+                onclick={() => {
+                  const enabled = themeEngine.toggleLiquidGlass();
+                  notify(
+                    enabled
+                      ? 'Vidrio Líquido activado para todos los temas'
+                      : 'Vidrio Líquido desactivado (modo sólido)'
+                  );
+                }}
+              >
+                <span
+                  class="h-5 w-5 rounded-full shadow-sm transition-transform"
+                  style="background: {cfg.glass.liquidGlass ? 'var(--ink)' : 'var(--muted)'}; transform: translateX({cfg.glass.liquidGlass ? '20px' : '0px'});"
+                ></span>
+              </button>
+            </div>
+
+            {#if cfg.glass.liquidGlass}
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-1.5 border-t border-subtle pt-2.5">
+                <div class="flex flex-wrap gap-1">
+                  {#each [
+                    { id: 'regular', label: 'Regular' },
+                    { id: 'clear', label: 'Claro' },
+                    { id: 'thick', label: 'Acrílico' },
+                    { id: 'crystal', label: 'Prismático' },
+                  ] as mat}
+                    <button
+                      type="button"
+                      class="rounded-lg px-2 py-1 text-[10px] font-semibold transition-all {cfg.glass.material === mat.id
+                        ? 'nav-item-active'
+                        : 'glass-pill text-muted hover:text-theme'}"
+                      onclick={() =>
+                        themeEngine.updateGlass({ material: mat.id as GlassMaterial })}
+                    >
+                      {mat.label}
+                    </button>
+                  {/each}
+                </div>
+                <button
+                  type="button"
+                  class="text-[11px] font-semibold text-accent hover:underline"
+                  onclick={() => (activeTab = 'glass')}
+                >
+                  Ajustar cristal →
+                </button>
+              </div>
+            {/if}
+          </section>
+
           <!-- Quick Identity Actions -->
           <div class="flex flex-wrap items-center justify-between gap-2">
             <button
@@ -478,10 +559,10 @@
                       style="background: linear-gradient(150deg, {c.bgTop} 0%, {c.bgBottom} 100%); border-color: rgba(var(--panel-border-rgb), 0.28);"
                     >
                       <!-- Mini Ambient Glow -->
-                      {#if g.glowIntensity > 0.1}
+                      {#if cfg.glass.liquidGlass && Math.max(0.55, g.glowIntensity) > 0.1}
                         <div
                           class="pointer-events-none absolute -top-4 -right-4 h-16 w-16 rounded-full blur-xl"
-                          style="background: {c.bgGlow}; opacity: {g.glowIntensity * 0.65};"
+                          style="background: {c.bgGlow}; opacity: {Math.max(0.55, g.glowIntensity) * 0.7};"
                         ></div>
                       {/if}
 
@@ -490,7 +571,7 @@
                         <!-- Mini Sidebar -->
                         <div
                           class="flex w-10 flex-col gap-1.5 p-1.5"
-                          style="background: {c.panel}; opacity: {g.surfaceMode === 'solid' ? 1 : 0.78}; border-radius: {Math.min(10, preset.config.geometry.panelRadius / 2.5)}px; border: 1px solid {g.surfaceMode === 'neon' ? c.panelBorder : 'rgba(255,255,255,0.16)'};"
+                          style="background: {c.panel}; opacity: {cfg.glass.liquidGlass ? 0.72 : 1}; border-radius: {Math.min(10, preset.config.geometry.panelRadius / 2.5)}px; border: 1px solid {g.surfaceMode === 'neon' ? c.panelBorder : cfg.glass.liquidGlass ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.12)'};"
                         >
                           <div class="h-2 w-full rounded-full" style="background: {c.accent};"></div>
                           <div class="h-1.5 w-3/4 rounded-full opacity-50" style="background: {c.text};"></div>
@@ -507,7 +588,7 @@
                           </div>
                           <div
                             class="flex-1 p-1.5"
-                            style="background: {c.raised}; opacity: {g.surfaceMode === 'solid' ? 1 : 0.75}; border-radius: {Math.min(9, preset.config.geometry.cardRadius / 2)}px; border: 1px solid {g.surfaceMode === 'neon' ? c.panelBorder : 'rgba(255,255,255,0.16)'};"
+                            style="background: {c.raised}; opacity: {cfg.glass.liquidGlass ? 0.68 : 1}; border-radius: {Math.min(9, preset.config.geometry.cardRadius / 2)}px; border: 1px solid {g.surfaceMode === 'neon' ? c.panelBorder : cfg.glass.liquidGlass ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.12)'};"
                           >
                             <div class="mb-1 h-1.5 w-14 rounded-full" style="background: {c.text}; opacity: 0.85;"></div>
                             <div class="h-1.5 w-20 rounded-full" style="background: {c.muted}; opacity: 0.65;"></div>
@@ -564,34 +645,75 @@
         <!-- TAB 2: CRISTAL LÍQUIDO Y FONDO (MYSTIFY RUST-GLASS INSPIRED)   -->
         <!-- ============================================================== -->
         {:else if activeTab === 'glass'}
-          <!-- Surface Engine -->
+          <!-- Master Liquid Glass Toggle + Optional Neon Frame -->
           <section class="space-y-2.5">
             <h3 class="text-[11px] font-bold tracking-wider text-faint uppercase">
-              Motor de superficie
+              Interfaz de superficie
             </h3>
-            <div class="grid grid-cols-3 gap-2">
-              {#each [
-                { id: 'glass', label: 'Liquid Glass', desc: 'Cristal translúcido' },
-                { id: 'solid', label: 'Sólido', desc: 'Capas sin blur' },
-                { id: 'neon', label: 'Neón', desc: 'Marcos luminosos' },
-              ] as item}
-                <button
-                  type="button"
-                  class="rounded-xl p-2.5 text-left transition-all {cfg.glass.surfaceMode === item.id
-                    ? 'nav-item-active'
-                    : 'glass-pill text-muted hover:text-theme'}"
-                  onclick={() =>
-                    themeEngine.updateGlass({ surfaceMode: item.id as SurfaceMode })}
-                >
-                  <div class="text-xs font-semibold text-theme">{item.label}</div>
-                  <div class="text-[10px] text-faint">{item.desc}</div>
-                </button>
-              {/each}
-            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={cfg.glass.liquidGlass}
+              class="flex w-full items-center justify-between gap-3 rounded-2xl p-3.5 text-left transition-all {cfg.glass.liquidGlass
+                ? 'nav-item-active'
+                : 'glass-pill text-muted'}"
+              onclick={() => {
+                const enabled = themeEngine.toggleLiquidGlass();
+                notify(
+                  enabled
+                    ? 'Vidrio Líquido activado para todos los temas'
+                    : 'Vidrio Líquido desactivado (modo sólido)'
+                );
+              }}
+            >
+              <div class="flex min-w-0 items-center gap-2.5">
+                <span class="accent-chip flex h-8 w-8 shrink-0 items-center justify-center rounded-xl">
+                  <Icons name="droplet" size={15} />
+                </span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-theme">Vidrio Líquido (Liquid Glass)</div>
+                  <div class="text-[11px] text-muted">
+                    {cfg.glass.liquidGlass
+                      ? 'Cristal translúcido activo en todos los temas'
+                      : 'Desactivado · Superficies sólidas sin desenfoque'}
+                  </div>
+                </div>
+              </div>
+              <span
+                class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase {cfg.glass.liquidGlass
+                  ? 'accent-chip'
+                  : 'glass-pill text-faint'}"
+              >
+                {cfg.glass.liquidGlass ? 'ON' : 'OFF'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class="flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-medium transition-all {cfg.glass.surfaceMode === 'neon'
+                ? 'nav-item-active'
+                : 'glass-pill text-muted'}"
+              onclick={() =>
+                themeEngine.updateGlass({
+                  surfaceMode: cfg.glass.surfaceMode === 'neon' ? 'glass' : 'neon',
+                  liquidGlass: cfg.glass.liquidGlass,
+                })}
+            >
+              <div>
+                <div class="text-xs font-semibold text-theme">Marcos luminosos (Neón)</div>
+                <div class="text-[10px] text-faint">
+                  Combina bordes brillantes con Vidrio Líquido o modo sólido
+                </div>
+              </div>
+              <span class="text-[10px] font-bold uppercase">
+                {cfg.glass.surfaceMode === 'neon' ? 'ON' : 'OFF'}
+              </span>
+            </button>
           </section>
 
           <!-- Liquid Glass Optical Material -->
-          {#if cfg.glass.surfaceMode === 'glass'}
+          {#if cfg.glass.liquidGlass}
             <section class="space-y-2.5">
               <h3 class="text-[11px] font-bold tracking-wider text-faint uppercase">
                 Material óptico del cristal
@@ -617,6 +739,17 @@
                 {/each}
               </div>
             </section>
+          {:else}
+            <div class="glass-pill flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-xs">
+              <span class="text-muted">Activa Vidrio Líquido para usar los materiales y el desenfoque óptico.</span>
+              <button
+                type="button"
+                class="shrink-0 font-semibold text-accent hover:underline"
+                onclick={() => themeEngine.setLiquidGlass(true)}
+              >
+                Activar
+              </button>
+            </div>
           {/if}
 
           <!-- Optical Glass Sliders -->

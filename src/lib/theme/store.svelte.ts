@@ -1,6 +1,7 @@
 import type {
   DaylightPeriod,
   ThemeConfig,
+  ThemeGlass,
   ThemePreset,
 } from './types';
 import {
@@ -41,13 +42,52 @@ const PERIOD_HOURS: Record<Exclude<DaylightPeriod, 'clock'>, number> = {
   night: 23,
 };
 
+function ensureLiquidGlassOptics(glass: ThemeGlass, light: boolean): ThemeGlass {
+  const next = { ...glass, liquidGlass: true };
+  if (next.surfaceMode === 'solid') {
+    next.surfaceMode = 'glass';
+  }
+  if (next.blur < 10) {
+    next.blur = 26;
+  }
+  if (next.panelOpacity > 0.82) {
+    next.panelOpacity = light ? 0.64 : 0.56;
+  }
+  if (next.cardOpacity > 0.78) {
+    next.cardOpacity = light ? 0.56 : 0.46;
+  }
+  if (next.saturation < 130) {
+    next.saturation = 175;
+  }
+  if (next.rimOpacity < 0.45) {
+    next.rimOpacity = 0.84;
+  }
+  if (next.glowIntensity < 0.3) {
+    next.glowIntensity = 0.6;
+  }
+  if (next.backdropStyle === 'solid') {
+    next.backdropStyle = 'mesh';
+  }
+  return next;
+}
+
 function mergeConfig(saved: Partial<ThemeConfig> | null): ThemeConfig {
   const base = cloneThemeConfig(DEFAULT_PRESET);
   if (!saved || typeof saved !== 'object') return base;
+  const colors = { ...base.colors, ...(saved.colors ?? {}) };
+  const rawGlass = { ...base.glass, ...(saved.glass ?? {}) };
+  const inferredLiquidGlass =
+    typeof saved.glass?.liquidGlass === 'boolean'
+      ? saved.glass.liquidGlass
+      : saved.glass?.surfaceMode !== 'solid';
+  const glass = inferredLiquidGlass
+    ? ensureLiquidGlassOptics(rawGlass, isLightHex(colors.bgTop))
+    : { ...rawGlass, liquidGlass: false };
+
   return {
     activePresetId: typeof saved.activePresetId === 'string' ? saved.activePresetId : base.activePresetId,
-    colors: { ...base.colors, ...(saved.colors ?? {}) },
-    glass: { ...base.glass, ...(saved.glass ?? {}) },
+    colors,
+    glass,
     geometry: { ...base.geometry, ...(saved.geometry ?? {}) },
     layout: { ...base.layout, ...(saved.layout ?? {}) },
     typography: { ...base.typography, ...(saved.typography ?? {}) },
@@ -100,8 +140,33 @@ class ThemeEngine {
   }
 
   applyPreset(preset: ThemePreset): void {
-    this.config = cloneThemeConfig(preset);
+    const keepLiquidGlass = this.config.glass.liquidGlass;
+    const next = cloneThemeConfig(preset);
+    if (keepLiquidGlass) {
+      next.glass = ensureLiquidGlassOptics(next.glass, isLightHex(next.colors.bgTop));
+    } else {
+      next.glass.liquidGlass = false;
+    }
+    this.config = next;
     this.persist();
+  }
+
+  setLiquidGlass(enabled: boolean): void {
+    if (enabled) {
+      this.config.glass = ensureLiquidGlassOptics(this.config.glass, this.isLight);
+    } else {
+      this.config.glass = {
+        ...this.config.glass,
+        liquidGlass: false,
+      };
+    }
+    this.persist();
+  }
+
+  toggleLiquidGlass(): boolean {
+    const next = !this.config.glass.liquidGlass;
+    this.setLiquidGlass(next);
+    return next;
   }
 
   applyLogoIdentityColors(): void {
@@ -135,7 +200,20 @@ class ThemeEngine {
   }
 
   updateGlass(patch: Partial<ThemeConfig['glass']>): void {
-    this.config.glass = { ...this.config.glass, ...patch };
+    let merged: ThemeGlass = { ...this.config.glass, ...patch };
+    if (patch.liquidGlass === true) {
+      merged = ensureLiquidGlassOptics(merged, this.isLight);
+    } else if (patch.liquidGlass === false) {
+      merged.liquidGlass = false;
+    } else if (patch.surfaceMode === 'solid') {
+      merged.liquidGlass = false;
+    } else if (
+      patch.surfaceMode === 'glass' ||
+      (!this.config.glass.liquidGlass && typeof patch.blur === 'number' && patch.blur > 0)
+    ) {
+      merged = ensureLiquidGlassOptics(merged, this.isLight);
+    }
+    this.config.glass = merged;
     this.persist();
   }
 
@@ -320,6 +398,7 @@ class ThemeEngine {
     set('--subtle-border', light ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.11)');
 
     // Glass optical tokens (inspired by rust-glass material.rs)
+    const isGlass = glass.liquidGlass;
     const materialBoost =
       glass.material === 'clear'
         ? { blurMul: 0.75, opMul: 0.68, rimMul: 1.15 }
@@ -329,24 +408,22 @@ class ThemeEngine {
             ? { blurMul: 1.15, opMul: 0.82, rimMul: 1.35 }
             : { blurMul: 1, opMul: 1, rimMul: 1 };
 
-    const effBlur =
-      glass.surfaceMode === 'solid' ? 0 : Math.min(54, Math.round(glass.blur * materialBoost.blurMul));
-    const effPanelOp =
-      glass.surfaceMode === 'solid'
-        ? Math.max(0.92, glass.panelOpacity)
-        : Math.min(0.95, Math.max(0.08, glass.panelOpacity * materialBoost.opMul));
-    const effCardOp =
-      glass.surfaceMode === 'solid'
-        ? Math.max(0.9, glass.cardOpacity)
-        : Math.min(0.94, Math.max(0.06, glass.cardOpacity * materialBoost.opMul));
-    const effRim = Math.min(1, glass.rimOpacity * materialBoost.rimMul);
+    const effBlur = !isGlass ? 0 : Math.min(54, Math.round(glass.blur * materialBoost.blurMul));
+    const effPanelOp = !isGlass
+      ? 1
+      : Math.min(0.95, Math.max(0.08, glass.panelOpacity * materialBoost.opMul));
+    const effCardOp = !isGlass
+      ? 1
+      : Math.min(0.94, Math.max(0.06, glass.cardOpacity * materialBoost.opMul));
+    const effRim = !isGlass ? 0 : Math.min(1, glass.rimOpacity * materialBoost.rimMul);
+    const effGlow = !isGlass ? glass.glowIntensity * 0.22 : glass.glowIntensity;
 
     set('--glass-blur', `${effBlur}px`);
     set('--glass-panel-opacity', effPanelOp.toFixed(3));
     set('--glass-card-opacity', effCardOp.toFixed(3));
-    set('--glass-saturation', `${glass.saturation}%`);
+    set('--glass-saturation', isGlass ? `${glass.saturation}%` : '100%');
     set('--glass-rim-opacity', effRim.toFixed(3));
-    set('--glow-intensity', glass.glowIntensity.toFixed(3));
+    set('--glow-intensity', effGlow.toFixed(3));
 
     // Wallpaper tokens
     if (glass.wallpaperDataUrl) {
@@ -406,7 +483,14 @@ class ThemeEngine {
     set('--title-tracking', typography.titleCase === 'upper' ? '0.07em' : '-0.02em');
 
     // Data attributes for structural CSS rules
-    root.dataset.surface = glass.surfaceMode;
+    root.dataset.liquidGlass = isGlass ? 'on' : 'off';
+    root.dataset.surface = !isGlass
+      ? glass.surfaceMode === 'neon'
+        ? 'neon'
+        : 'solid'
+      : glass.surfaceMode === 'solid'
+        ? 'glass'
+        : glass.surfaceMode;
     root.dataset.glassMaterial = glass.material;
     root.dataset.backdrop = glass.backdropStyle;
     root.dataset.movingBackdrop = glass.movingBackdrop ? 'on' : 'off';

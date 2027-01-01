@@ -125,7 +125,7 @@ export function exportThemeToCss(
   config: ThemeConfig,
   meta: { name: string; author?: string; about?: string }
 ): string {
-  const layoutTag = config.glass.surfaceMode === 'glass' ? 'glass' : 'spotify';
+  const layoutTag = config.glass.liquidGlass ? 'glass' : 'spotify';
   const lines = [
     '/*',
     ` * @name ${meta.name || 'Tema Nexo'}`,
@@ -162,7 +162,8 @@ export function exportThemeToCss(
     `  --glass-saturation: ${config.glass.saturation}%;`,
     `  --glass-rim: ${config.glass.rimOpacity.toFixed(2)};`,
     '',
-    `  --surface-mode: ${config.glass.surfaceMode};`,
+    `  --liquid-glass: ${config.glass.liquidGlass ? 'on' : 'off'};`,
+    `  --surface-mode: ${config.glass.liquidGlass ? config.glass.surfaceMode : 'solid'};`,
     `  --glass-material: ${config.glass.material};`,
     `  --backdrop-style: ${config.glass.backdropStyle};`,
     `  --library: ${config.layout.sidebarPosition};`,
@@ -264,6 +265,7 @@ export function importThemeFromCss(cssText: string): ThemePreset {
     base.glass.glowIntensity = 0;
   }
 
+  const liquidGlassVar = vars.get('liquid-glass');
   const surfaceMode = vars.get('surface-mode');
   if (surfaceMode === 'glass' || surfaceMode === 'solid' || surfaceMode === 'neon') {
     base.glass.surfaceMode = surfaceMode;
@@ -271,6 +273,14 @@ export function importThemeFromCss(cssText: string): ThemePreset {
     base.glass.surfaceMode = 'glass';
   } else if (layoutHint === 'spotify') {
     base.glass.surfaceMode = 'solid';
+  }
+
+  if (liquidGlassVar === 'on' || liquidGlassVar === 'true') {
+    base.glass.liquidGlass = true;
+  } else if (liquidGlassVar === 'off' || liquidGlassVar === 'false') {
+    base.glass.liquidGlass = false;
+  } else {
+    base.glass.liquidGlass = base.glass.surfaceMode !== 'solid';
   }
 
   const mat = vars.get('glass-material');

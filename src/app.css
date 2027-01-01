@@ -325,7 +325,7 @@
     mix-blend-mode: overlay;
   }
 
-  :root[data-frost-grain='on'][data-surface='glass'] .nexo-grain-layer {
+  :root[data-frost-grain='on']:not([data-liquid-glass='off']) .nexo-grain-layer {
     opacity: 0.045;
   }
 
@@ -481,10 +481,11 @@
     border: 1px solid rgba(var(--panel-border-rgb), 0.3);
   }
 
-  /* Crystal Prism Liquid Glass Enhancement (rust-glass dispersion-inspired) */
-  :root[data-surface='glass'][data-glass-material='crystal'] .glass-panel,
-  :root[data-surface='glass'][data-glass-material='crystal'] .glass-card,
-  :root[data-surface='glass'][data-glass-material='crystal'] .glass-modal {
+  /* Crystal Prism Liquid Glass Enhancement (rust-glass dispersion-inspired, works on all themes) */
+  :root:not([data-liquid-glass='off'])[data-glass-material='crystal'] .glass-panel,
+  :root:not([data-liquid-glass='off'])[data-glass-material='crystal'] .glass-card,
+  :root:not([data-liquid-glass='off'])[data-glass-material='crystal'] .glass-modal,
+  :root:not([data-liquid-glass='off'])[data-glass-material='crystal'][data-list-style='lines'] .entries-list-mode {
     box-shadow:
       inset 0 1.5px 0 rgba(var(--specular-rgb), calc(0.42 * var(--glass-rim-opacity))),
       inset 1px 0 0 rgba(var(--accent-2-rgb), calc(0.2 * var(--glass-rim-opacity))),
@@ -494,7 +495,10 @@
       0 0 28px -14px rgba(var(--accent-rgb), calc(0.28 * var(--glow-intensity)));
   }
 
-  /* Solid / Layered Surface Mode (Mystify flat mode) */
+  /* Solid / Liquid Glass OFF Mode (works universally on any theme) */
+  :root[data-liquid-glass='off'] .glass-panel,
+  :root[data-liquid-glass='off'] .glass-sidebar,
+  :root[data-liquid-glass='off'] .glass-topbar,
   :root[data-surface='solid'] .glass-panel,
   :root[data-surface='solid'] .glass-sidebar,
   :root[data-surface='solid'] .glass-topbar {
@@ -505,6 +509,7 @@
     box-shadow: 0 10px 24px -14px rgba(var(--shadow-rgb), 0.42);
   }
 
+  :root[data-liquid-glass='off'] .glass-card,
   :root[data-surface='solid'] .glass-card {
     background: var(--raised);
     backdrop-filter: none;
@@ -513,17 +518,27 @@
     box-shadow: 0 4px 12px -8px rgba(var(--shadow-rgb), 0.32);
   }
 
+  :root[data-liquid-glass='off'] .glass-card:hover,
   :root[data-surface='solid'] .glass-card:hover {
     background: var(--hover);
     border-color: rgba(var(--accent-rgb), 0.55);
   }
 
-  :root[data-surface='solid'] .glass-modal {
+  :root[data-liquid-glass='off'] .glass-modal,
+  :root[data-liquid-glass='off'] .glass-studio-drawer,
+  :root[data-surface='solid'] .glass-modal,
+  :root[data-surface='solid'] .glass-studio-drawer {
     background: var(--popup);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     border-color: rgba(var(--panel-border-rgb), 0.55);
     box-shadow: 0 24px 60px -16px rgba(var(--shadow-rgb), 0.72);
+  }
+
+  :root[data-liquid-glass='off'] .glass-backdrop,
+  :root[data-surface='solid'] .glass-backdrop {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   /* Neon / Framed Cabinet Mode (Mystify Arcade / Spectrum) */
@@ -594,9 +609,26 @@
     border-radius: var(--panel-radius);
     overflow: hidden;
     border: 1px solid rgba(var(--panel-border-rgb), 0.32);
-    background: rgba(var(--panel-rgb), var(--glass-panel-opacity));
+    background:
+      linear-gradient(
+        160deg,
+        rgba(var(--specular-rgb), calc(0.05 * var(--glass-rim-opacity))) 0%,
+        transparent 45%
+      ),
+      rgba(var(--panel-rgb), var(--glass-panel-opacity));
     backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+    box-shadow:
+      inset 0 1px 0 rgba(var(--specular-rgb), calc(0.16 * var(--glass-rim-opacity))),
+      0 12px 32px -16px rgba(var(--shadow-rgb), 0.48);
+  }
+
+  :root[data-liquid-glass='off'][data-list-style='lines'] .entries-list-mode,
+  :root[data-surface='solid'][data-list-style='lines'] .entries-list-mode {
+    background: var(--panel);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 6px 18px -10px rgba(var(--shadow-rgb), 0.35);
   }
 
   :root[data-list-style='lines'] .entries-list-mode .glass-card {
@@ -692,12 +724,34 @@
     font-weight: 500;
     cursor: pointer;
     color: var(--text);
-    background: rgba(var(--raised-rgb), 0.72);
+    background:
+      linear-gradient(
+        160deg,
+        rgba(var(--specular-rgb), calc(0.07 * var(--glass-rim-opacity))) 0%,
+        transparent 55%
+      ),
+      rgba(var(--raised-rgb), 0.62);
+    backdrop-filter: blur(12px) saturate(var(--glass-saturation));
+    -webkit-backdrop-filter: blur(12px) saturate(var(--glass-saturation));
     border: 1px solid rgba(var(--panel-border-rgb), 0.38);
     border-radius: var(--button-radius);
     padding: 8px 13px;
+    box-shadow: inset 0 1px 0 rgba(var(--specular-rgb), calc(0.14 * var(--glass-rim-opacity)));
     transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
     user-select: none;
+  }
+
+  :root[data-liquid-glass='off'] .btn-glass,
+  :root[data-surface='solid'] .btn-glass {
+    background: var(--raised);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  :root[data-liquid-glass='off'] .btn-glass:hover:not(:disabled),
+  :root[data-surface='solid'] .btn-glass:hover:not(:disabled) {
+    background: var(--hover);
   }
 
   .btn-glass:hover:not(:disabled) {

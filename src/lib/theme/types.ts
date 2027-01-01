@@ -32,6 +32,7 @@ export interface ThemeColors {
 }
 
 export interface ThemeGlass {
+  liquidGlass: boolean;  // Master ON/OFF switch for Liquid Glass across all themes
   surfaceMode: SurfaceMode;
   material: GlassMaterial;
   blur: number;          // 0 - 48 px
