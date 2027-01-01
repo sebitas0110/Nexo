@@ -34,7 +34,10 @@
   let previewError = $state('');
   let previewText = $state<string | null>(null);
   let previewDataUrl = $state<string | null>(null);
+  let previewPdfBlobUrl = $state<string | null>(null);
   let cachedBase64 = $state<string | null>(null);
+
+  let isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
 
   let linkedEntries = $derived(
     entries.filter((e) => file.linked_entry_ids?.includes(e.id))
@@ -46,6 +49,13 @@
       /\.(txt|md|json|pem|key|pub|env|csv|xml|log|ini|yaml|yml|toml|conf|cfg)$/i.test(file.name)
   );
   let isPdf = $derived(file.mime_type === 'application/pdf' || /\.pdf$/i.test(file.name));
+
+  function revokePdfUrl() {
+    if (previewPdfBlobUrl) {
+      URL.revokeObjectURL(previewPdfBlobUrl);
+      previewPdfBlobUrl = null;
+    }
+  }
 
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') onClose();
@@ -68,7 +78,10 @@
         const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
         previewText = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
       } else if (isPdf) {
-        previewDataUrl = `data:application/pdf;base64,${b64}`;
+        revokePdfUrl();
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const pdfBlob = new Blob([bytes], { type: 'application/pdf' });
+        previewPdfBlobUrl = URL.createObjectURL(pdfBlob);
       }
       return b64;
     } catch (err) {
@@ -80,14 +93,22 @@
   }
 
   $effect(() => {
-    // Auto-preview lightweight images & text safely in memory when already cached locally
+    // Auto-preview lightweight images, text, and PDFs safely in memory when already cached locally
     previewText = null;
     previewDataUrl = null;
+    revokePdfUrl();
     cachedBase64 = null;
     previewError = '';
-    if (file.has_local_blob && (isImage || isTextLike) && file.size_bytes <= 4 * 1024 * 1024) {
+    if (
+      file.has_local_blob &&
+      (isImage || isTextLike || (isPdf && !isAndroid)) &&
+      file.size_bytes <= 6 * 1024 * 1024
+    ) {
       void loadDecryptedContent();
     }
+    return () => {
+      revokePdfUrl();
+    };
   });
 
   async function handleExportCopy() {
@@ -205,25 +226,39 @@
           </div>
         {:else if previewText !== null}
           <pre class="max-h-56 overflow-auto rounded-xl border border-subtle bg-black/30 p-3 font-mono text-[11px] leading-relaxed text-theme select-text">{previewText}</pre>
-        {:else if previewDataUrl && isPdf}
-          <iframe
-            src={previewDataUrl}
-            title={file.name}
-            class="h-64 w-full rounded-xl border border-subtle bg-white"
-          ></iframe>
+        {:else if previewPdfBlobUrl && isPdf}
+          <div class="space-y-2">
+            <iframe
+              src={previewPdfBlobUrl}
+              title={file.name}
+              class="h-80 w-full rounded-xl border border-subtle bg-white"
+            ></iframe>
+            <div class="flex justify-end">
+              <button
+                type="button"
+                class="btn-glass !px-3 !py-1 text-[11px]"
+                onclick={() => previewPdfBlobUrl && window.open(previewPdfBlobUrl, '_blank', 'noopener')}
+              >
+                <Icons name="external" size={12} className="text-accent" />
+                <span>Abrir PDF más grande</span>
+              </button>
+            </div>
+          </div>
         {:else}
           <div class="flex flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-subtle bg-subtle px-4 py-6 text-center">
             <Icons name="shield" size={22} className="text-accent" />
             <p class="text-xs text-muted">
               {#if !file.has_local_blob}
                 Este archivo aún no ocupa espacio en este dispositivo. Descárgalo cifrado bajo demanda por P2P o Drive.
+              {:else if isPdf && isAndroid}
+                El WebView de Android no incluye visor PDF integrado. Pulsa «Guardar copia descifrada» para abrirlo con tu lector PDF.
               {:else if isPdf || isImage || isTextLike}
                 Pulsa para descifrar y previsualizar en memoria sin escribir copias en disco.
               {:else}
                 Archivo binario cifrado (<span class="font-mono">{file.mime_type}</span>). Usa «Guardar copia» para abrirlo externamente.
               {/if}
             </p>
-            {#if !file.has_local_blob || isPdf || isImage || isTextLike}
+            {#if !file.has_local_blob || (isPdf && !isAndroid) || isImage || isTextLike}
               <button
                 type="button"
                 class="btn-primary !px-3.5 !py-1.5 text-xs"
