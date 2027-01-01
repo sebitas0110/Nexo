@@ -43,6 +43,7 @@
   let showSyncModal = $state(false);
   let showThemeStudio = $state(false);
   let showSettingsModal = $state(false);
+  let showMobileNav = $state(false);
   let settingsInitialTab = $state<SettingsTab>('updates');
 
   let previewingEntry = $derived(
@@ -211,6 +212,8 @@
       deletingEntry = null;
     } else if (e.key === 'Escape' && deletingFile) {
       deletingFile = null;
+    } else if (e.key === 'Escape' && showMobileNav) {
+      showMobileNav = false;
     }
   }
 
@@ -306,6 +309,7 @@
     filterMode = 'all';
     showThemeStudio = false;
     showSettingsModal = false;
+    showMobileNav = false;
     showEntryModal = false;
     showFileModal = false;
     showSyncModal = false;
@@ -527,86 +531,37 @@
 
     <!-- Main Glass Content Stage -->
     <div class="relative z-10 flex min-w-0 flex-1 flex-col">
-      <!-- Sticky Frosted Topbar (Reformulated spacious mobile layout + sleek desktop bar) -->
-      <header class="glass-topbar safe-top-header sticky top-0 z-30 px-4 pb-3.5 sm:px-6 md:pb-3">
+      <!-- Sticky Compact Topbar (Mobile uses lateral collapsible drawer so content fills the screen) -->
+      <header class="glass-topbar safe-top-header sticky top-0 z-30 px-3.5 pb-2.5 sm:px-6 md:pb-3">
         <div class="mx-auto" style="max-width: var(--container-max);">
-          <!-- MOBILE / HIDDEN-SIDEBAR ROW 1: Larger Brand + Comfortable Touch Action Bar -->
-          <div
-            class="mb-3.5 flex items-center justify-between gap-3 {layoutCfg.sidebarPosition === 'hidden'
-              ? 'flex'
-              : 'md:hidden'}"
-          >
-            <div class="flex items-center gap-2.5">
-              <NexoLogo size={38} glow={true} />
-              <div>
-                <div class="nexo-heading text-base font-bold leading-tight">Nexo</div>
-                <div class="flex items-center gap-1 text-[10px] text-emerald-400">
-                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                  <span>Bóveda E2E</span>
-                </div>
-              </div>
-            </div>
+          <div class="flex items-center justify-between gap-2 sm:gap-3">
+            <!-- Mobile / Hidden-Sidebar Hamburger Button -->
+            <button
+              type="button"
+              class="btn-glass relative flex h-10 w-10 shrink-0 items-center justify-center !p-0 {layoutCfg.sidebarPosition === 'hidden'
+                ? 'flex'
+                : 'md:hidden'}"
+              onclick={() => (showMobileNav = true)}
+              title="Abrir menú lateral"
+              aria-label="Abrir menú lateral"
+            >
+              <Icons name="menu" size={18} />
+              {#if hasUpdateDot}
+                <span
+                  class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--accent)]"
+                  title="Actualización disponible"
+                ></span>
+              {/if}
+            </button>
 
-            <div class="flex items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                class="btn-glass flex h-10 items-center gap-1.5 !px-3 text-xs font-semibold"
-                onclick={() => (showSyncModal = true)}
-                title="Sincronizar o vincular dispositivos"
-                aria-label="Sincronizar dispositivos"
-              >
-                <Icons name="sync" size={15} className="text-accent" />
-                <span>Sync</span>
-                {#if peerCount > 0}
-                  <span class="accent-chip rounded-full px-1.5 py-0.2 text-[10px] tabular-nums">
-                    {peerCount}
-                  </span>
-                {/if}
-              </button>
-              <button
-                type="button"
-                class="btn-glass flex h-10 w-10 items-center justify-center !p-0"
-                onclick={() => (showThemeStudio = true)}
-                title="Estudio de Personalización"
-                aria-label="Estudio de Personalización"
-              >
-                <Icons name="palette" size={17} className="text-accent" />
-              </button>
-              <button
-                type="button"
-                class="btn-glass relative flex h-10 w-10 items-center justify-center !p-0"
-                onclick={() => openSettings('updates')}
-                title="Configuración y etiquetas"
-                aria-label="Configuración y etiquetas"
-              >
-                <Icons name="settings" size={17} className="text-accent" />
-                {#if hasUpdateDot}
-                  <span
-                    class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--accent)]"
-                  ></span>
-                {/if}
-              </button>
-              <button
-                type="button"
-                class="btn-glass flex h-10 w-10 items-center justify-center !p-0"
-                onclick={handleLock}
-                title="Bloquear bóveda"
-                aria-label="Bloquear bóveda"
-              >
-                <Icons name="lock" size={17} />
-              </button>
-            </div>
-          </div>
-
-          <!-- SEARCH + PRIMARY CTA ROW (Mystify-style Liquid Glass capsule search bar) -->
-          <div class="flex items-center justify-between gap-2.5 sm:gap-3">
+            <!-- Search Capsule -->
             <div class="relative min-w-0 flex-1 md:max-w-lg">
               <span class="pointer-events-none absolute top-1/2 left-4 z-10 -translate-y-1/2 text-muted opacity-80">
                 <Icons name="search" size={15} />
               </span>
               <input
                 bind:this={searchInputEl}
-                class="glass-input glass-search-bar !py-2.5 !pl-11 !pr-12 text-sm md:!py-2.5 md:!pr-18"
+                class="glass-input glass-search-bar !py-2 !pl-10 !pr-10 text-sm md:!py-2.5 md:!pl-11 md:!pr-18"
                 type="search"
                 bind:value={search}
                 placeholder="Buscar en Nexo..."
@@ -628,84 +583,36 @@
               {/if}
             </div>
 
+            <!-- Primary CTA -->
             <div class="flex shrink-0 items-center gap-2">
               {#if filterMode === 'files'}
                 <button
                   type="button"
-                  class="btn-primary !px-4 !py-2.5 text-sm md:!px-3.5 md:!py-2 md:text-[13px]"
+                  class="btn-primary !px-3.5 !py-2 text-xs sm:!px-4 sm:text-sm md:!px-3.5 md:text-[13px]"
                   onclick={() => {
                     editingFile = null;
                     initialFileLinkedEntryIds = [];
                     showFileModal = true;
                   }}
                 >
-                  <Icons name="upload" size={16} />
-                  <span>Subir archivo</span>
+                  <Icons name="upload" size={15} />
+                  <span class="hidden sm:inline">Subir archivo</span>
+                  <span class="sm:hidden">Subir</span>
                 </button>
               {:else}
                 <button
                   type="button"
-                  class="btn-primary !px-4 !py-2.5 text-sm md:!px-3.5 md:!py-2 md:text-[13px]"
+                  class="btn-primary !px-3.5 !py-2 text-xs sm:!px-4 sm:text-sm md:!px-3.5 md:text-[13px]"
                   onclick={() => {
                     editingEntry = null;
                     showEntryModal = true;
                   }}
                 >
-                  <Icons name="plus" size={16} />
+                  <Icons name="plus" size={15} />
                   <span>Nueva</span>
                 </button>
               {/if}
             </div>
-          </div>
-
-          <!-- MOBILE / HIDDEN-SIDEBAR ROW 3: Clearly separated Filter & Tag Strip -->
-          <div
-            class="no-scrollbar mt-4 flex items-center gap-2 overflow-x-auto border-t border-subtle pt-3.5 {layoutCfg.sidebarPosition === 'hidden'
-              ? ''
-              : 'md:hidden'}"
-          >
-            <button
-              type="button"
-              class="shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition-all {filterMode === 'all'
-                ? 'nav-item-active'
-                : 'glass-pill text-muted'}"
-              onclick={() => (filterMode = 'all')}
-            >
-              Todas ({entries.length})
-            </button>
-            <button
-              type="button"
-              class="shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition-all {filterMode === 'favorites'
-                ? 'nav-item-active'
-                : 'glass-pill text-muted'}"
-              onclick={() => (filterMode = 'favorites')}
-            >
-              ★ Favoritas ({favoriteCount})
-            </button>
-            <button
-              type="button"
-              class="shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold transition-all {filterMode === 'files'
-                ? 'nav-item-active'
-                : 'glass-pill text-muted'}"
-              onclick={() => (filterMode = 'files')}
-            >
-              Archivos ({files.length})
-            </button>
-
-            {#if allTags.length > 0}
-              <span class="mx-0.5 h-5 w-px shrink-0 bg-[var(--subtle-border)]" aria-hidden="true"></span>
-              {#each allTags as [tag, count]}
-                <button
-                  type="button"
-                  class="shrink-0 rounded-full px-3.5 py-2 text-xs font-medium transition-all {filterMode === tag
-                    ? 'nav-item-active'
-                    : 'glass-pill text-muted'}"
-                  onclick={() => (filterMode = tag)}
-                >
-                  #{tag} ({count})
-                </button>
-              {/each}
-            {/if}
           </div>
         </div>
       </header>
@@ -1192,6 +1099,204 @@
     </div>
 
   </div>
+
+  <!-- Mobile / Hidden-Sidebar Collapsible Lateral Drawer -->
+  {#if showMobileNav}
+    <!-- svelte-ignore a11y_click_events_have_key_events -->
+    <div
+      class="glass-backdrop fixed inset-0 z-50 flex justify-start"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Menú lateral de Nexo"
+      tabindex="-1"
+      onclick={(e) => {
+        if (e.target === e.currentTarget) showMobileNav = false;
+      }}
+    >
+      <aside
+        class="glass-studio-drawer animate-drawer-left-in flex h-full w-[82vw] max-w-[300px] flex-col justify-between gap-4 border-r border-l-0 p-4 rounded-r-[var(--panel-radius)]"
+      >
+        <div class="safe-top-header min-h-0 flex-1 space-y-5 overflow-y-auto pr-0.5">
+          <!-- Brand Header + Close -->
+          <div class="flex items-center justify-between gap-2 px-1">
+            <div class="flex items-center gap-2.5">
+              <NexoLogo size={36} glow={true} />
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="nexo-heading text-base font-bold">Nexo</span>
+                  <span class="glass-pill rounded-md px-1.5 py-0.5 font-mono text-[10px] text-faint">
+                    v{CURRENT_VERSION}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5 text-[11px] text-emerald-400">
+                  <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                  <span>Cifrada E2E</span>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-glass !p-1.5"
+              onclick={() => (showMobileNav = false)}
+              aria-label="Cerrar menú lateral"
+            >
+              <Icons name="x" size={16} />
+            </button>
+          </div>
+
+          <!-- Vault Navigation -->
+          <nav class="space-y-1" aria-label="Navegación de bóveda móvil">
+            <p class="px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-faint uppercase">
+              Bóveda local
+            </p>
+            <button
+              type="button"
+              class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all {filterMode === 'all'
+                ? 'nav-item-active'
+                : 'nav-item-idle'}"
+              onclick={() => {
+                filterMode = 'all';
+                showMobileNav = false;
+              }}
+            >
+              <span class="flex items-center gap-2.5">
+                <Icons name="layers" size={15} className={filterMode === 'all' ? 'text-accent' : 'text-faint'} />
+                <span>Todas</span>
+              </span>
+              <span class="glass-pill rounded-full px-2 py-0.5 text-[11px] tabular-nums text-muted">
+                {entries.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all {filterMode === 'favorites'
+                ? 'nav-item-active'
+                : 'nav-item-idle'}"
+              onclick={() => {
+                filterMode = 'favorites';
+                showMobileNav = false;
+              }}
+            >
+              <span class="flex items-center gap-2.5">
+                <Icons name="star" size={15} className={filterMode === 'favorites' ? 'text-accent' : 'text-faint'} />
+                <span>Favoritas</span>
+              </span>
+              <span class="glass-pill rounded-full px-2 py-0.5 text-[11px] tabular-nums text-muted">
+                {favoriteCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition-all {filterMode === 'files'
+                ? 'nav-item-active'
+                : 'nav-item-idle'}"
+              onclick={() => {
+                filterMode = 'files';
+                showMobileNav = false;
+              }}
+            >
+              <span class="flex items-center gap-2.5">
+                <Icons name="folder" size={15} className={filterMode === 'files' ? 'text-accent' : 'text-faint'} />
+                <span>Archivos</span>
+              </span>
+              <span class="glass-pill rounded-full px-2 py-0.5 text-[11px] tabular-nums text-muted">
+                {files.length}
+              </span>
+            </button>
+          </nav>
+
+          <!-- Dynamic Tags -->
+          {#if allTags.length > 0}
+            <div class="space-y-1">
+              <p class="px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-faint uppercase">
+                Etiquetas
+              </p>
+              <div class="space-y-1">
+                {#each allTags as [tag, count]}
+                  <button
+                    type="button"
+                    class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition-all {filterMode === tag
+                      ? 'nav-item-active'
+                      : 'nav-item-idle'}"
+                    onclick={() => {
+                      filterMode = tag;
+                      showMobileNav = false;
+                    }}
+                  >
+                    <span class="flex min-w-0 items-center gap-2 truncate">
+                      <Icons name="tag" size={13} className={filterMode === tag ? 'text-accent' : ''} />
+                      <span class="truncate">{tag}</span>
+                    </span>
+                    <span class="text-[11px] tabular-nums text-faint">{count}</span>
+                  </button>
+                {/each}
+              </div>
+            </div>
+          {/if}
+        </div>
+
+        <!-- Drawer Bottom Controls -->
+        <div class="safe-bottom space-y-2 border-t border-subtle pt-3.5">
+          <button
+            type="button"
+            class="btn-glass flex w-full items-center justify-between !px-3 !py-2.5 text-xs"
+            onclick={() => {
+              showMobileNav = false;
+              showSyncModal = true;
+            }}
+          >
+            <span class="flex items-center gap-2 font-medium text-theme">
+              <Icons name="sync" size={14} className="text-accent" />
+              <span>Sincronizar</span>
+            </span>
+            <span class="accent-chip rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums">
+              {peerCount > 0 ? `${peerCount} disp.` : 'QR'}
+            </span>
+          </button>
+
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              class="btn-glass !px-2 !py-2 text-xs"
+              onclick={() => {
+                showMobileNav = false;
+                showThemeStudio = true;
+              }}
+            >
+              <Icons name="palette" size={14} className="text-accent" />
+              <span>Temas</span>
+            </button>
+
+            <button
+              type="button"
+              class="btn-glass relative !px-2 !py-2 text-xs"
+              onclick={() => {
+                showMobileNav = false;
+                openSettings('updates');
+              }}
+            >
+              <Icons name="settings" size={14} className="text-accent" />
+              <span>Ajustes</span>
+              {#if hasUpdateDot}
+                <span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--accent)]"></span>
+              {/if}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="btn-glass w-full !py-2 text-xs text-muted hover:!border-rose-400/35 hover:!bg-rose-500/12 hover:!text-rose-300"
+            onclick={handleLock}
+          >
+            <Icons name="lock" size={14} />
+            <span>Bloquear bóveda</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+  {/if}
 
   <!-- Credential Preview Modal (on card tap) -->
   {#if previewingEntry}

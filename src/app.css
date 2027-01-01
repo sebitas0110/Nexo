@@ -1240,6 +1240,17 @@
   }
 }
 
+@keyframes drawerLeftIn {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 @keyframes toastIn {
   from {
     opacity: 0;
@@ -1257,6 +1268,10 @@
 
 .animate-drawer-in {
   animation: drawerIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-drawer-left-in {
+  animation: drawerLeftIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .animate-toast-in {
