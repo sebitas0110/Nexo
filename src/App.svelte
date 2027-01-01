@@ -2,7 +2,7 @@
   import { onMount } from 'svelte';
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { api } from './lib/api';
-  import { checkForAppUpdate, CURRENT_VERSION, type UpdateInfo } from './lib/updater';
+  import { CURRENT_VERSION, formatBytes, updateManager } from './lib/updater.svelte';
   import type { VaultEntry } from './lib/types';
   import { formatDomain, getAvatarStyle, getInitials } from './lib/utils';
   import { themeEngine } from './lib/theme/store.svelte';
@@ -10,6 +10,7 @@
   import EntryModal from './lib/components/EntryModal.svelte';
   import SyncModal from './lib/components/SyncModal.svelte';
   import ThemeStudio from './lib/components/ThemeStudio.svelte';
+  import SettingsModal from './lib/components/SettingsModal.svelte';
   import NexoLogo from './lib/components/NexoLogo.svelte';
   import Icons from './lib/components/Icons.svelte';
 
@@ -28,11 +29,14 @@
   let showEntryModal = $state(false);
   let showSyncModal = $state(false);
   let showThemeStudio = $state(false);
-  let updateInfo = $state<UpdateInfo | null>(null);
+  let showSettingsModal = $state(false);
 
   let searchInputEl = $state<HTMLInputElement | null>(null);
 
   let layoutCfg = $derived(themeEngine.config.layout);
+  let updateInfo = $derived(updateManager.updateInfo);
+  let showUpdateBanner = $derived(updateManager.showBanner);
+  let hasUpdateDot = $derived(updateManager.hasAttentionDot);
 
   let favoriteCount = $derived(entries.filter((e) => e.favorite).length);
 
@@ -134,9 +138,7 @@
 
   onMount(() => {
     refreshState();
-    checkForAppUpdate().then((info) => {
-      updateInfo = info;
-    });
+    const stopUpdater = updateManager.init((msg) => showToast(msg));
     let unlisten: (() => void) | undefined;
     api
       .onVaultSynced(() => {
@@ -150,7 +152,10 @@
       })
       .then((fn) => (unlisten = fn));
 
-    return () => unlisten?.();
+    return () => {
+      stopUpdater();
+      unlisten?.();
+    };
   });
 
   async function copyText(text: string, label: string, keyId: string) {
@@ -224,6 +229,8 @@
     {initialized}
     onUnlocked={refreshState}
     onOpenStudio={() => (showThemeStudio = true)}
+    onOpenSettings={() => (showSettingsModal = true)}
+    onOpenUrl={openExternalUrl}
   />
 {:else}
   <div
@@ -364,15 +371,33 @@
             </button>
           </div>
 
-          <button
-            type="button"
-            class="btn-glass w-full !py-2 text-xs"
-            onclick={() => (showThemeStudio = true)}
-            title="Abrir Estudio de Personalización (Ctrl+,)"
-          >
-            <Icons name="palette" size={14} className="text-accent" />
-            <span>Personalizar apariencia</span>
-          </button>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              class="btn-glass !px-2 !py-2 text-xs"
+              onclick={() => (showThemeStudio = true)}
+              title="Abrir Estudio de Personalización (Ctrl+,)"
+            >
+              <Icons name="palette" size={14} className="text-accent" />
+              <span>Temas</span>
+            </button>
+
+            <button
+              type="button"
+              class="btn-glass relative !px-2 !py-2 text-xs"
+              onclick={() => (showSettingsModal = true)}
+              title="Configuración y actualizaciones"
+            >
+              <Icons name="settings" size={14} className="text-accent" />
+              <span>Ajustes</span>
+              {#if hasUpdateDot}
+                <span
+                  class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
+                  title="Actualización disponible"
+                ></span>
+              {/if}
+            </button>
+          </div>
 
           <button
             type="button"
@@ -440,6 +465,20 @@
               aria-label="Estudio de Personalización"
             >
               <Icons name="palette" size={15} className="text-accent" />
+            </button>
+            <button
+              type="button"
+              class="btn-glass relative !p-2"
+              onclick={() => (showSettingsModal = true)}
+              title="Configuración y actualizaciones"
+              aria-label="Configuración y actualizaciones"
+            >
+              <Icons name="settings" size={15} className="text-accent" />
+              {#if hasUpdateDot}
+                <span
+                  class="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
+                ></span>
+              {/if}
             </button>
             <button
               type="button"
@@ -522,24 +561,62 @@
         </div>
 
         <!-- Update Banner -->
-        {#if updateInfo}
-          <div class="glass-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div class="flex items-center gap-2.5 text-xs sm:text-sm">
-              <span class="accent-chip flex h-7 w-7 items-center justify-center rounded-lg">
-                <Icons name="download" size={14} />
+        {#if showUpdateBanner && updateInfo}
+          <div
+            class="glass-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+            style="border-color: rgba(var(--accent-rgb), 0.45);"
+          >
+            <div class="flex min-w-0 items-center gap-2.5 text-xs sm:text-sm">
+              <span class="accent-chip flex h-8 w-8 shrink-0 items-center justify-center rounded-xl">
+                <Icons name="bell" size={15} />
               </span>
-              <span class="text-muted">
-                Nueva versión <strong class="text-theme">v{updateInfo.latestVersion}</strong> disponible en GitHub
-              </span>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 text-muted">
+                  <span>
+                    Nueva versión <strong class="text-theme">v{updateInfo.latestVersion}</strong> disponible
+                  </span>
+                  {#if updateInfo.assetSizeBytes}
+                    <span class="font-mono text-[10px] text-faint">
+                      ({formatBytes(updateInfo.assetSizeBytes)})
+                    </span>
+                  {/if}
+                  {#if updateInfo.isSimulated}
+                    <span class="glass-pill rounded-full px-1.5 py-0.2 text-[10px] text-accent">
+                      Prueba
+                    </span>
+                  {/if}
+                </div>
+                <p class="truncate text-[11px] text-faint">
+                  {updateInfo.assetName} · GitHub Releases
+                </p>
+              </div>
             </div>
-            <button
-              type="button"
-              class="btn-primary !px-3 !py-1.5 text-xs"
-              onclick={() => updateInfo && openExternalUrl(updateInfo.downloadUrl)}
-            >
-              <span>Descargar</span>
-              <Icons name="external" size={13} />
-            </button>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                class="btn-glass !px-2.5 !py-1.5 text-xs"
+                onclick={() => (showSettingsModal = true)}
+              >
+                Detalles
+              </button>
+              <button
+                type="button"
+                class="btn-primary !px-3 !py-1.5 text-xs"
+                onclick={() => updateInfo && openExternalUrl(updateInfo.downloadUrl)}
+              >
+                <span>Descargar</span>
+                <Icons name="external" size={13} />
+              </button>
+              <button
+                type="button"
+                class="rounded-lg p-1.5 text-faint transition-colors hover:bg-subtle hover:text-theme"
+                onclick={() => updateManager.dismissBanner()}
+                title="Ocultar aviso"
+                aria-label="Ocultar aviso"
+              >
+                <Icons name="x" size={14} />
+              </button>
+            </div>
           </div>
         {/if}
 
@@ -829,6 +906,18 @@
 {#if showThemeStudio}
   <ThemeStudio
     onClose={() => (showThemeStudio = false)}
+    onNotify={(msg) => showToast(msg)}
+  />
+{/if}
+
+<!-- Settings & Updates Modal (available both locked & unlocked) -->
+{#if showSettingsModal}
+  <SettingsModal
+    {unlocked}
+    onClose={() => (showSettingsModal = false)}
+    onOpenUrl={openExternalUrl}
+    onOpenStudio={() => (showThemeStudio = true)}
+    onOpenSync={() => (showSyncModal = true)}
     onNotify={(msg) => showToast(msg)}
   />
 {/if}

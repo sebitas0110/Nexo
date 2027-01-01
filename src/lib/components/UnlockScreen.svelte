@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from '../api';
   import { evaluatePasswordStrength } from '../utils';
+  import { updateManager } from '../updater.svelte';
   import NexoLogo from './NexoLogo.svelte';
   import Icons from './Icons.svelte';
 
@@ -8,9 +9,15 @@
     initialized: boolean;
     onUnlocked: () => Promise<void> | void;
     onOpenStudio: () => void;
+    onOpenSettings: () => void;
+    onOpenUrl: (url: string) => void;
   }
 
-  let { initialized, onUnlocked, onOpenStudio }: Props = $props();
+  let { initialized, onUnlocked, onOpenStudio, onOpenSettings, onOpenUrl }: Props = $props();
+
+  let updateInfo = $derived(updateManager.updateInfo);
+  let showUpdateBanner = $derived(updateManager.showBanner);
+  let hasUpdateDot = $derived(updateManager.hasAttentionDot);
 
   let mode = $state<'normal' | 'bootstrap'>('normal');
   let password = $state('');
@@ -81,17 +88,35 @@
   <div class="nexo-backdrop-layer" aria-hidden="true"></div>
   <div class="nexo-grain-layer" aria-hidden="true"></div>
 
-  <!-- Quick Theme Studio trigger on Unlock Screen -->
-  <button
-    type="button"
-    class="btn-glass fixed right-4 z-20 !py-1.5 !px-3 text-xs"
+  <!-- Quick Theme Studio & Settings triggers on Unlock Screen -->
+  <div
+    class="fixed right-4 z-20 flex items-center gap-2"
     style="top: calc(1rem + var(--safe-top));"
-    onclick={onOpenStudio}
-    title="Personalizar apariencia y cristal líquido"
   >
-    <Icons name="palette" size={14} className="text-accent" />
-    <span>Personalizar</span>
-  </button>
+    <button
+      type="button"
+      class="btn-glass !py-1.5 !px-3 text-xs"
+      onclick={onOpenStudio}
+      title="Personalizar apariencia y cristal líquido"
+    >
+      <Icons name="palette" size={14} className="text-accent" />
+      <span class="hidden sm:inline">Personalizar</span>
+    </button>
+    <button
+      type="button"
+      class="btn-glass relative !py-1.5 !px-3 text-xs"
+      onclick={onOpenSettings}
+      title="Configuración y actualizaciones"
+    >
+      <Icons name="settings" size={14} className="text-accent" />
+      <span>Ajustes</span>
+      {#if hasUpdateDot}
+        <span
+          class="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
+        ></span>
+      {/if}
+    </button>
+  </div>
 
   <!-- Subtle luminous halo behind the vault card -->
   <div
@@ -100,7 +125,39 @@
     aria-hidden="true"
   ></div>
 
-  <div class="glass-panel animate-modal-in relative z-10 w-full max-w-[432px] p-6 sm:p-7">
+  <div class="relative z-10 w-full max-w-[432px] space-y-3">
+    {#if showUpdateBanner && updateInfo}
+      <div
+        class="glass-panel animate-modal-in flex items-center justify-between gap-2.5 px-3.5 py-2.5 text-xs"
+        style="border-color: rgba(var(--accent-rgb), 0.45);"
+      >
+        <div class="flex min-w-0 items-center gap-2">
+          <Icons name="bell" size={14} className="text-accent" />
+          <span class="truncate text-muted">
+            Nueva versión <strong class="text-theme">v{updateInfo.latestVersion}</strong>
+          </span>
+        </div>
+        <div class="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            class="btn-primary !px-2.5 !py-1 text-[11px]"
+            onclick={() => updateInfo && onOpenUrl(updateInfo.downloadUrl)}
+          >
+            Descargar
+          </button>
+          <button
+            type="button"
+            class="rounded-md p-1 text-faint hover:bg-subtle hover:text-theme"
+            onclick={() => updateManager.dismissBanner()}
+            aria-label="Ocultar aviso"
+          >
+            <Icons name="x" size={13} />
+          </button>
+        </div>
+      </div>
+    {/if}
+
+    <div class="glass-panel animate-modal-in w-full p-6 sm:p-7">
     <!-- Brand Hero -->
     <div class="mb-6 flex flex-col items-center text-center">
       <div class="relative mb-3.5">
@@ -273,5 +330,6 @@
         <span class="accent-chip rounded-full px-2.5 py-0.5">QUIC P2P</span>
       </div>
     </div>
+  </div>
   </div>
 </main>
