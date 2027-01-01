@@ -7,7 +7,7 @@ export interface PasswordStrength {
 
 export function evaluatePasswordStrength(password: string): PasswordStrength {
   if (!password) {
-    return { score: 0, label: '', textClass: 'text-slate-400', barClass: 'bg-slate-600' };
+    return { score: 0, label: '', textClass: 'text-faint', barClass: 'bg-subtle' };
   }
   let points = 0;
   if (password.length >= 8) points += 1;
@@ -24,7 +24,7 @@ export function evaluatePasswordStrength(password: string): PasswordStrength {
     return { score: 2, label: 'Aceptable', textClass: 'text-amber-400', barClass: 'bg-amber-400' };
   }
   if (points <= 5) {
-    return { score: 3, label: 'Fuerte', textClass: 'text-sky-400', barClass: 'bg-sky-400' };
+    return { score: 3, label: 'Fuerte', textClass: 'text-accent', barClass: 'bg-[var(--accent)]' };
   }
   return { score: 4, label: 'Excelente', textClass: 'text-emerald-400', barClass: 'bg-emerald-400' };
 }
@@ -40,22 +40,22 @@ export function formatDomain(url: string): string {
   }
 }
 
-const AVATAR_GRADIENTS = [
-  'from-sky-400/25 to-blue-600/25 text-sky-200 border-sky-400/30',
-  'from-indigo-400/25 to-violet-600/25 text-indigo-200 border-indigo-400/30',
-  'from-cyan-400/25 to-teal-600/25 text-cyan-200 border-cyan-400/30',
-  'from-emerald-400/25 to-teal-600/25 text-emerald-200 border-emerald-400/30',
-  'from-fuchsia-400/25 to-purple-600/25 text-fuchsia-200 border-fuchsia-400/30',
-  'from-amber-400/25 to-orange-600/25 text-amber-200 border-amber-400/30',
-  'from-rose-400/25 to-pink-600/25 text-rose-200 border-rose-400/30',
+const AVATAR_STYLES = [
+  'background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.24), rgba(var(--accent-2-rgb), 0.14)); color: var(--accent); border-color: rgba(var(--accent-rgb), 0.36);',
+  'background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(217, 119, 6, 0.14)); color: #F59E0B; border-color: rgba(245, 158, 11, 0.34);',
+  'background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(20, 184, 166, 0.14)); color: #34D399; border-color: rgba(16, 185, 129, 0.34);',
+  'background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(99, 102, 241, 0.14)); color: #38BDF8; border-color: rgba(56, 189, 248, 0.34);',
+  'background: linear-gradient(135deg, rgba(168, 85, 247, 0.22), rgba(236, 72, 153, 0.14)); color: #C084FC; border-color: rgba(168, 85, 247, 0.34);',
+  'background: linear-gradient(135deg, rgba(244, 63, 94, 0.22), rgba(251, 146, 60, 0.14)); color: #FB7185; border-color: rgba(244, 63, 94, 0.34);',
+  'background: linear-gradient(135deg, rgba(var(--panel-border-rgb), 0.28), rgba(var(--raised-rgb), 0.35)); color: var(--text); border-color: rgba(var(--panel-border-rgb), 0.45);',
 ];
 
-export function getAvatarGradient(seed: string): string {
+export function getAvatarStyle(seed: string): string {
   let hash = 0;
   for (let i = 0; i < seed.length; i++) {
     hash = (hash * 31 + seed.charCodeAt(i)) | 0;
   }
-  return AVATAR_GRADIENTS[Math.abs(hash) % AVATAR_GRADIENTS.length];
+  return AVATAR_STYLES[Math.abs(hash) % AVATAR_STYLES.length];
 }
 
 export function getInitials(title: string): string {

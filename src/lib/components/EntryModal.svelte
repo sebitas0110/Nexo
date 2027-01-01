@@ -106,25 +106,25 @@
     if (e.target === e.currentTarget) onClose();
   }}
 >
-  <div class="glass-modal animate-modal-in max-h-[90vh] w-full max-w-[500px] overflow-y-auto rounded-2xl p-6">
+  <div class="glass-modal animate-modal-in max-h-[90vh] w-full max-w-[500px] overflow-y-auto p-6">
     <!-- Header -->
     <div class="mb-5 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="flex h-9 w-9 items-center justify-center rounded-xl border border-sky-400/25 bg-sky-400/12 text-sky-300">
+        <div class="accent-chip flex h-9 w-9 items-center justify-center rounded-xl">
           <Icons name="key" size={17} />
         </div>
         <div>
-          <h2 id="entry-modal-title" class="text-base font-semibold text-white">
+          <h2 id="entry-modal-title" class="nexo-heading text-base font-semibold">
             {entry ? 'Editar credencial' : 'Nueva credencial'}
           </h2>
-          <p class="text-[11px] text-slate-400">
+          <p class="text-[11px] text-faint">
             Se cifra localmente antes de guardarse en tu bóveda
           </p>
         </div>
       </div>
       <button
         type="button"
-        class="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+        class="rounded-lg p-1.5 text-faint transition-colors hover:bg-subtle hover:text-theme"
         onclick={onClose}
         aria-label="Cerrar"
       >
@@ -135,7 +135,7 @@
     {#if error}
       <div
         role="alert"
-        class="mb-4 rounded-xl border border-rose-400/35 bg-rose-500/12 px-3.5 py-2.5 text-xs text-rose-200"
+        class="mb-4 rounded-xl border border-rose-400/35 bg-rose-500/12 px-3.5 py-2.5 text-xs text-rose-300"
       >
         {error}
       </div>
@@ -143,7 +143,7 @@
 
     <form onsubmit={handleSave} class="space-y-3.5">
       <div>
-        <label for="e-title" class="mb-1.5 block text-xs font-medium text-slate-300">
+        <label for="e-title" class="mb-1.5 block text-xs font-medium text-muted">
           Sitio o aplicación
         </label>
         <input
@@ -157,11 +157,11 @@
 
       <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         <div>
-          <label for="e-user" class="mb-1.5 block text-xs font-medium text-slate-300">
+          <label for="e-user" class="mb-1.5 block text-xs font-medium text-muted">
             Usuario o correo
           </label>
           <div class="relative">
-            <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+            <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint">
               <Icons name="user" size={14} />
             </span>
             <input
@@ -174,11 +174,11 @@
         </div>
 
         <div>
-          <label for="e-url" class="mb-1.5 block text-xs font-medium text-slate-300">
+          <label for="e-url" class="mb-1.5 block text-xs font-medium text-muted">
             Página web (URL)
           </label>
           <div class="relative">
-            <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+            <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint">
               <Icons name="globe" size={14} />
             </span>
             <input
@@ -193,10 +193,10 @@
 
       <div>
         <div class="mb-1.5 flex items-center justify-between">
-          <label for="e-pass" class="text-xs font-medium text-slate-300">Contraseña</label>
+          <label for="e-pass" class="text-xs font-medium text-muted">Contraseña</label>
           <button
             type="button"
-            class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-sky-300 transition-colors hover:bg-sky-400/15 hover:text-sky-200"
+            class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-accent transition-colors hover:bg-subtle"
             onclick={handleGenerate}
             title="Generar contraseña aleatoria segura de 20 caracteres"
           >
@@ -218,7 +218,7 @@
             <div class="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5">
               <button
                 type="button"
-                class="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+                class="rounded-md p-1.5 text-faint transition-colors hover:bg-subtle hover:text-theme"
                 onclick={() => (showPassword = !showPassword)}
                 aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
                 title={showPassword ? 'Ocultar' : 'Mostrar'}
@@ -228,7 +228,7 @@
               {#if password}
                 <button
                   type="button"
-                  class="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-emerald-300"
+                  class="rounded-md p-1.5 text-faint transition-colors hover:bg-subtle hover:text-emerald-400"
                   onclick={copyGenerated}
                   aria-label="Copiar contraseña"
                   title="Copiar"
@@ -247,12 +247,12 @@
                 <div
                   class="h-1 rounded-full transition-colors {strength.score >= step
                     ? strength.barClass
-                    : 'bg-white/10'}"
+                    : 'bg-subtle'}"
                 ></div>
               {/each}
             </div>
             <div class="flex items-center justify-between text-[11px]">
-              <span class="text-slate-400">{password.length} caracteres</span>
+              <span class="text-faint">{password.length} caracteres</span>
               <span class="font-medium {strength.textClass}">{strength.label}</span>
             </div>
           </div>
@@ -260,11 +260,11 @@
       </div>
 
       <div>
-        <label for="e-tags" class="mb-1.5 block text-xs font-medium text-slate-300">
-          Etiquetas <span class="text-slate-500">(opcional, separadas por coma)</span>
+        <label for="e-tags" class="mb-1.5 block text-xs font-medium text-muted">
+          Etiquetas <span class="text-faint">(opcional, separadas por coma)</span>
         </label>
         <div class="relative">
-          <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400">
+          <span class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint">
             <Icons name="tag" size={14} />
           </span>
           <input
@@ -277,8 +277,8 @@
       </div>
 
       <div>
-        <label for="e-notes" class="mb-1.5 block text-xs font-medium text-slate-300">
-          Notas <span class="text-slate-500">(opcional)</span>
+        <label for="e-notes" class="mb-1.5 block text-xs font-medium text-muted">
+          Notas <span class="text-faint">(opcional)</span>
         </label>
         <textarea
           id="e-notes"
@@ -292,12 +292,12 @@
       <div class="flex items-center justify-between pt-1">
         <button
           type="button"
-          class="inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-all {favorite
-            ? 'border-amber-400/40 bg-amber-400/15 text-amber-200'
-            : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'}"
+          class="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-all {favorite
+            ? 'nav-item-active'
+            : 'glass-pill text-muted hover:text-theme'}"
           onclick={() => (favorite = !favorite)}
         >
-          <Icons name={favorite ? 'star-filled' : 'star'} size={14} className={favorite ? 'text-amber-300' : ''} />
+          <Icons name={favorite ? 'star-filled' : 'star'} size={14} className={favorite ? 'text-accent' : ''} />
           <span>{favorite ? 'En favoritas' : 'Marcar favorita'}</span>
         </button>
 
@@ -307,7 +307,7 @@
           </button>
           <button class="btn-primary text-xs" type="submit" disabled={saving}>
             {#if saving}
-              <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-900/30 border-t-slate-950"></span>
+              <span class="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current"></span>
               <span>Guardando...</span>
             {:else}
               <Icons name="check" size={14} />

@@ -7,9 +7,10 @@
   interface Props {
     initialized: boolean;
     onUnlocked: () => Promise<void> | void;
+    onOpenStudio: () => void;
   }
 
-  let { initialized, onUnlocked }: Props = $props();
+  let { initialized, onUnlocked, onOpenStudio }: Props = $props();
 
   let mode = $state<'normal' | 'bootstrap'>('normal');
   let password = $state('');
@@ -75,37 +76,55 @@
 </script>
 
 <main class="nexo-canvas safe-screen relative flex min-h-full items-center justify-center px-4">
+  <div class="nexo-wallpaper-layer" aria-hidden="true"></div>
+  <div class="nexo-wallpaper-scrim" aria-hidden="true"></div>
+  <div class="nexo-backdrop-layer" aria-hidden="true"></div>
+  <div class="nexo-grain-layer" aria-hidden="true"></div>
+
+  <!-- Quick Theme Studio trigger on Unlock Screen -->
+  <button
+    type="button"
+    class="btn-glass fixed right-4 z-20 !py-1.5 !px-3 text-xs"
+    style="top: calc(1rem + var(--safe-top));"
+    onclick={onOpenStudio}
+    title="Personalizar apariencia y cristal líquido"
+  >
+    <Icons name="palette" size={14} className="text-accent" />
+    <span>Personalizar</span>
+  </button>
+
   <!-- Subtle luminous halo behind the vault card -->
   <div
-    class="pointer-events-none absolute top-1/2 left-1/2 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-gradient-to-tr from-sky-500/18 via-cyan-400/10 to-indigo-500/20 blur-3xl"
+    class="pointer-events-none absolute top-1/2 left-1/2 h-[380px] w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
+    style="background: radial-gradient(circle, rgba(var(--bg-glow-rgb), 0.24) 0%, rgba(var(--accent-2-rgb), 0.1) 50%, transparent 75%); opacity: var(--glow-intensity);"
     aria-hidden="true"
   ></div>
 
-  <div class="glass-panel animate-modal-in relative z-10 w-full max-w-[430px] rounded-3xl p-6 sm:p-7">
+  <div class="glass-panel animate-modal-in relative z-10 w-full max-w-[432px] p-6 sm:p-7">
     <!-- Brand Hero -->
     <div class="mb-6 flex flex-col items-center text-center">
       <div class="relative mb-3.5">
-        <NexoLogo size={64} glow={true} />
+        <NexoLogo size={66} glow={true} />
       </div>
       <div class="flex items-center gap-2">
-        <h1 class="text-2xl font-bold tracking-tight text-white">Nexo</h1>
-        <span class="glass-pill rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wider text-sky-300 uppercase">
+        <h1 class="nexo-heading text-2xl font-bold">Nexo</h1>
+        <span class="accent-chip rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase">
           Open Source
         </span>
       </div>
-      <p class="mt-1 text-xs text-slate-400">
+      <p class="mt-1 text-xs text-muted">
         Bóveda P2P cifrada de extremo a extremo · 100% sin servidores
       </p>
     </div>
 
     <!-- Mode Switcher (first setup only) -->
     {#if !initialized}
-      <div class="mb-5 grid grid-cols-2 gap-1.5 rounded-xl border border-white/10 bg-slate-950/50 p-1">
+      <div class="mb-5 grid grid-cols-2 gap-1.5 rounded-xl border border-subtle bg-subtle p-1">
         <button
           type="button"
           class="flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-all {mode === 'normal'
-            ? 'bg-gradient-to-r from-sky-400/25 to-indigo-500/25 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] ring-1 ring-sky-400/35'
-            : 'text-slate-400 hover:text-slate-200'}"
+            ? 'nav-item-active'
+            : 'nav-item-idle'}"
           onclick={() => {
             mode = 'normal';
             error = '';
@@ -117,8 +136,8 @@
         <button
           type="button"
           class="flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-all {mode === 'bootstrap'
-            ? 'bg-gradient-to-r from-sky-400/25 to-indigo-500/25 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] ring-1 ring-sky-400/35'
-            : 'text-slate-400 hover:text-slate-200'}"
+            ? 'nav-item-active'
+            : 'nav-item-idle'}"
           onclick={() => {
             mode = 'bootstrap';
             error = '';
@@ -133,7 +152,7 @@
     {#if error}
       <div
         role="alert"
-        class="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-400/35 bg-rose-500/12 px-3.5 py-2.5 text-xs text-rose-200"
+        class="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-400/35 bg-rose-500/12 px-3.5 py-2.5 text-xs text-rose-300"
       >
         <span class="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-rose-400"></span>
         <span>{error}</span>
@@ -143,8 +162,8 @@
     <form onsubmit={handleSubmit} class="space-y-4">
       {#if mode === 'bootstrap'}
         <div>
-          <label for="ticket" class="mb-1.5 block text-xs font-medium text-slate-300">
-            Código de emparejamiento <span class="font-mono text-sky-300/90">(nx1:...)</span>
+          <label for="ticket" class="mb-1.5 block text-xs font-medium text-muted">
+            Código de emparejamiento <span class="font-mono text-accent">(nx1:...)</span>
           </label>
           <textarea
             id="ticket"
@@ -158,11 +177,11 @@
       {/if}
 
       <div>
-        <label for="master-pass" class="mb-1.5 block text-xs font-medium text-slate-300">
+        <label for="master-pass" class="mb-1.5 block text-xs font-medium text-muted">
           Contraseña maestra
         </label>
         <div class="relative">
-          <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400">
+          <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint">
             <Icons name="key" size={15} />
           </span>
           <input
@@ -176,7 +195,7 @@
           />
           <button
             type="button"
-            class="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/8 hover:text-slate-100"
+            class="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1.5 text-faint transition-colors hover:bg-subtle hover:text-theme"
             onclick={() => (showPassword = !showPassword)}
             aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
           >
@@ -191,12 +210,12 @@
                 <div
                   class="h-1 rounded-full transition-colors {strength.score >= step
                     ? strength.barClass
-                    : 'bg-white/10'}"
+                    : 'bg-subtle'}"
                 ></div>
               {/each}
             </div>
             <div class="flex items-center justify-between text-[11px]">
-              <span class="text-slate-400">Fortaleza de la clave maestra</span>
+              <span class="text-faint">Fortaleza de la clave maestra</span>
               <span class="font-medium {strength.textClass}">{strength.label}</span>
             </div>
           </div>
@@ -205,11 +224,11 @@
 
       {#if !initialized && mode === 'normal'}
         <div>
-          <label for="confirm-pass" class="mb-1.5 block text-xs font-medium text-slate-300">
+          <label for="confirm-pass" class="mb-1.5 block text-xs font-medium text-muted">
             Confirmar contraseña maestra
           </label>
           <div class="relative">
-            <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400">
+            <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-faint">
               <Icons name="shield" size={15} />
             </span>
             <input
@@ -223,14 +242,14 @@
             />
           </div>
           {#if passwordsMismatch}
-            <p class="mt-1 text-[11px] text-rose-300">Las contraseñas aún no coinciden.</p>
+            <p class="mt-1 text-[11px] text-rose-400">Las contraseñas aún no coinciden.</p>
           {/if}
         </div>
       {/if}
 
       <button class="btn-primary mt-2 w-full py-2.5 text-sm" type="submit" disabled={loading}>
         {#if loading}
-          <span class="h-4 w-4 animate-spin rounded-full border-2 border-slate-900/30 border-t-slate-950"></span>
+          <span class="h-4 w-4 animate-spin rounded-full border-2 border-current/30 border-t-current"></span>
           <span>Derivando clave (Argon2id)...</span>
         {:else if mode === 'bootstrap'}
           <Icons name="sync" size={16} />
@@ -246,12 +265,12 @@
     </form>
 
     <!-- Cryptographic Trust Badges -->
-    <div class="mt-6 border-t border-white/8 pt-4">
-      <div class="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-medium text-slate-400">
-        <span class="glass-pill rounded-full px-2.5 py-0.5 text-slate-300">Argon2id</span>
-        <span class="glass-pill rounded-full px-2.5 py-0.5 text-slate-300">XChaCha20</span>
-        <span class="glass-pill rounded-full px-2.5 py-0.5 text-slate-300">CRDT Offline</span>
-        <span class="glass-pill rounded-full px-2.5 py-0.5 text-sky-300/90">QUIC P2P</span>
+    <div class="mt-6 border-t border-subtle pt-4">
+      <div class="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-medium">
+        <span class="glass-pill rounded-full px-2.5 py-0.5 text-muted">Argon2id</span>
+        <span class="glass-pill rounded-full px-2.5 py-0.5 text-muted">XChaCha20</span>
+        <span class="glass-pill rounded-full px-2.5 py-0.5 text-muted">CRDT Offline</span>
+        <span class="accent-chip rounded-full px-2.5 py-0.5">QUIC P2P</span>
       </div>
     </div>
   </div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { themeEngine } from '../theme/store.svelte';
+
   interface Props {
     size?: number;
     glow?: boolean;
@@ -7,6 +9,10 @@
 
   let { size = 40, glow = false, className = '' }: Props = $props();
   const uid = `nexo-${Math.random().toString(36).slice(2, 8)}`;
+
+  let adaptive = $derived(themeEngine.config.layout.adaptiveLogo);
+  let boltTop = $derived(adaptive ? themeEngine.config.colors.accent2 : '#FFE873');
+  let boltBottom = $derived(adaptive ? themeEngine.config.colors.accent : '#F7C325');
 </script>
 
 <svg
@@ -15,7 +21,8 @@
   viewBox="0 0 256 256"
   fill="none"
   xmlns="http://www.w3.org/2000/svg"
-  class="shrink-0 select-none {glow ? 'drop-shadow-[0_0_22px_rgba(247,195,37,0.32)]' : ''} {className}"
+  class="shrink-0 select-none {className}"
+  style={glow ? 'filter: drop-shadow(0 0 18px rgba(var(--accent-rgb), 0.38));' : undefined}
   role="img"
   aria-label="Nexo Logo"
 >
@@ -37,8 +44,8 @@
       <stop offset="1" stop-color="#D6D8DE" />
     </linearGradient>
     <linearGradient id="{uid}-ad" gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="196">
-      <stop stop-color="#FFE873" />
-      <stop offset="1" stop-color="#F7C325" />
+      <stop stop-color={boltTop} />
+      <stop offset="1" stop-color={boltBottom} />
     </linearGradient>
   </defs>
 
