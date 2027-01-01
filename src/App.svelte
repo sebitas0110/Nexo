@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { openUrl } from '@tauri-apps/plugin-opener';
-  import { api } from './lib/api';
+  import { api, isWebPreview } from './lib/api';
   import { CURRENT_VERSION, formatBytes, updateManager } from './lib/updater.svelte';
   import type { VaultEntry } from './lib/types';
   import { formatDomain, getAvatarStyle, getInitials } from './lib/utils';
@@ -559,6 +559,25 @@
         <div class="panel-title-chip px-0.5">
           <span>[ CREDENCIALES · {filteredEntries.length} ]</span>
         </div>
+
+        <!-- Web Preview Demo Banner -->
+        {#if isWebPreview}
+          <div class="glass-pill flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-[11px] text-muted">
+            <div class="flex items-center gap-2">
+              <span class="h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"></span>
+              <span>
+                <strong class="text-theme">Vista previa web (datos demo)</strong> · Prueba temas, Liquid Glass y Configuración antes de confirmar el release.
+              </span>
+            </div>
+            <button
+              type="button"
+              class="font-semibold text-accent hover:underline"
+              onclick={() => (showThemeStudio = true)}
+            >
+              Abrir Estudio de Temas
+            </button>
+          </div>
+        {/if}
 
         <!-- Update Banner -->
         {#if showUpdateBanner && updateInfo}
