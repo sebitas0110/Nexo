@@ -518,7 +518,7 @@
               </span>
               <input
                 bind:this={searchInputEl}
-                class="glass-input !py-2.5 !pl-11 !pr-12 text-sm md:!py-2.5 md:!pr-18"
+                class="glass-input glass-search-bar !py-2.5 !pl-11 !pr-12 text-sm md:!py-2.5 md:!pr-18"
                 type="search"
                 bind:value={search}
                 placeholder="Buscar en Nexo..."
