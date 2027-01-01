@@ -135,22 +135,31 @@ let previewDriveConfig: DriveCloudConfig = {
   auto_upload: false,
 };
 
+function utf8ToBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) {
+    bin += String.fromCharCode(bytes[i]);
+  }
+  return btoa(bin);
+}
+
 const previewFileBlobs = new Map<string, string>([
   [
     'file-demo-1',
-    btoa(
+    utf8ToBase64(
       'NEXO RECOVERY CODES (DEMO)\n==========================\n1. NX94-K2LP-88QM\n2. VR71-ZP3C-44WT\n3. HD62-BM9X-15YV\n\nCifrado localmente con XChaCha20-Poly1305 (bloques 1 MiB).'
     ),
   ],
   [
     'file-demo-2',
-    btoa(
+    utf8ToBase64(
       '-----BEGIN OPENSSH PRIVATE KEY-----\nDEMO-KEY-CIFRADA-EN-BOVEDA-NEXO\nVinculada tanto a GitHub como a Panel Empresarial CRM.\n-----END OPENSSH PRIVATE KEY-----'
     ),
   ],
   [
     'file-demo-3',
-    btoa(
+    utf8ToBase64(
       `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="240" viewBox="0 0 420 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#24272E"/><stop offset="100%" stop-color="#111216"/></linearGradient></defs><rect width="420" height="240" rx="20" fill="url(#g)" stroke="#F7C325" stroke-width="2"/><text x="28" y="54" fill="#F7C325" font-family="sans-serif" font-size="14" font-weight="bold">DOCUMENTO CIFRADO (DEMO)</text><text x="28" y="96" fill="#FFFFFF" font-family="sans-serif" font-size="22" font-weight="bold">Identidad Oficial</text><text x="28" y="132" fill="#D6D8DE" font-family="monospace" font-size="13">ID: NEXO-0048-9921</text><text x="28" y="164" fill="#8E929B" font-family="sans-serif" font-size="12">Previsualización segura en memoria · Sin copia en disco</text></svg>`
     ),
   ],

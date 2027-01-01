@@ -65,6 +65,15 @@
     if (e.key === 'Escape') onClose();
   }
 
+  function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(new ArrayBuffer(bin.length));
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return bytes;
+  }
+
   async function loadDecryptedContent(): Promise<string | null> {
     if (cachedBase64) return cachedBase64;
     loadingPreview = true;
@@ -79,11 +88,11 @@
       if (isImage) {
         previewDataUrl = `data:${file.mime_type};base64,${b64}`;
       } else if (isTextLike) {
-        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const bytes = base64ToBytes(b64);
         previewText = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
       } else if (isPdf) {
         revokePdfUrl();
-        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const bytes = base64ToBytes(b64);
         const pdfBlob = new Blob([bytes], { type: 'application/pdf' });
         activePdfUrl = URL.createObjectURL(pdfBlob);
         previewPdfBlobUrl = activePdfUrl;
