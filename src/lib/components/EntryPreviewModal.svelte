@@ -161,7 +161,7 @@
             <button
               type="button"
               class="btn-primary !px-2.5 !py-1 text-[11px] {copiedKey === `${entry.id}-prev-pass`
-                ? '!border-emerald-300/60 !bg-gradient-to-r !from-emerald-300 !to-teal-400 !text-slate-950'
+                ? '!border-emerald-300 !bg-emerald-400/90 !text-slate-950'
                 : ''}"
               onclick={() => onCopy(entry.password, 'Contraseña', `${entry.id}-prev-pass`)}
             >

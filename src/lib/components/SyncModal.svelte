@@ -194,12 +194,9 @@
             <span>Iniciando nodo P2P (Iroh QUIC)...</span>
           </div>
         {:else if pairing}
-          <!-- Luminous Glass QR Frame -->
+          <!-- Crisp QR Frame -->
           <div class="flex flex-col items-center rounded-2xl border border-subtle bg-subtle p-5">
-            <div
-              class="rounded-2xl bg-white p-3"
-              style="box-shadow: 0 0 32px rgba(var(--accent-rgb), 0.25);"
-            >
+            <div class="rounded-2xl border border-subtle bg-white p-3 shadow-sm">
               <div class="qr-svg-wrap">{@html pairing.qr_svg}</div>
             </div>
             <div class="mt-3.5 flex flex-wrap items-center justify-center gap-2 text-[11px]">
