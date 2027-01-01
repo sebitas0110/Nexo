@@ -148,7 +148,7 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && unlocked) {
       e.preventDefault();
       searchInputEl?.focus();
-    } else if ((e.ctrlKey || e.metaKey) && e.key === ',') {
+    } else if ((e.ctrlKey || e.metaKey) && e.key === ',' && unlocked) {
       e.preventDefault();
       showThemeStudio = !showThemeStudio;
     } else if (e.key === 'Escape' && deletingEntry) {
@@ -233,6 +233,12 @@
     entries = [];
     search = '';
     filterMode = 'all';
+    showThemeStudio = false;
+    showSettingsModal = false;
+    showEntryModal = false;
+    showSyncModal = false;
+    previewingEntryId = null;
+    deletingEntry = null;
   }
 </script>
 
@@ -248,8 +254,6 @@
   <UnlockScreen
     {initialized}
     onUnlocked={refreshState}
-    onOpenStudio={() => (showThemeStudio = true)}
-    onOpenSettings={() => openSettings('updates')}
     onOpenUrl={openExternalUrl}
   />
 {:else}
@@ -1022,16 +1026,16 @@
   {/if}
 {/if}
 
-<!-- Interactive Theme & Liquid Glass Studio (available both locked & unlocked) -->
-{#if showThemeStudio}
+<!-- Interactive Theme & Liquid Glass Studio (unlocked vault only) -->
+{#if unlocked && showThemeStudio}
   <ThemeStudio
     onClose={() => (showThemeStudio = false)}
     onNotify={(msg) => showToast(msg)}
   />
 {/if}
 
-<!-- Settings & Updates Modal (available both locked & unlocked) -->
-{#if showSettingsModal}
+<!-- Settings & Updates Modal (unlocked vault only) -->
+{#if unlocked && showSettingsModal}
   <SettingsModal
     {unlocked}
     {entries}

@@ -8,16 +8,13 @@
   interface Props {
     initialized: boolean;
     onUnlocked: () => Promise<void> | void;
-    onOpenStudio: () => void;
-    onOpenSettings: () => void;
     onOpenUrl: (url: string) => void;
   }
 
-  let { initialized, onUnlocked, onOpenStudio, onOpenSettings, onOpenUrl }: Props = $props();
+  let { initialized, onUnlocked, onOpenUrl }: Props = $props();
 
   let updateInfo = $derived(updateManager.updateInfo);
   let showUpdateBanner = $derived(updateManager.showBanner);
-  let hasUpdateDot = $derived(updateManager.hasAttentionDot);
 
   let mode = $state<'normal' | 'bootstrap'>('normal');
   let password = $state('');
@@ -87,36 +84,6 @@
   <div class="nexo-wallpaper-scrim" aria-hidden="true"></div>
   <div class="nexo-backdrop-layer" aria-hidden="true"></div>
   <div class="nexo-grain-layer" aria-hidden="true"></div>
-
-  <!-- Quick Theme Studio & Settings triggers on Unlock Screen -->
-  <div
-    class="fixed right-4 z-20 flex items-center gap-2"
-    style="top: calc(1rem + var(--safe-top));"
-  >
-    <button
-      type="button"
-      class="btn-glass !py-1.5 !px-3 text-xs"
-      onclick={onOpenStudio}
-      title="Personalizar apariencia y cristal líquido"
-    >
-      <Icons name="palette" size={14} className="text-accent" />
-      <span class="hidden sm:inline">Personalizar</span>
-    </button>
-    <button
-      type="button"
-      class="btn-glass relative !py-1.5 !px-3 text-xs"
-      onclick={onOpenSettings}
-      title="Configuración y actualizaciones"
-    >
-      <Icons name="settings" size={14} className="text-accent" />
-      <span>Ajustes</span>
-      {#if hasUpdateDot}
-        <span
-          class="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
-        ></span>
-      {/if}
-    </button>
-  </div>
 
   <!-- Subtle luminous halo behind the vault card -->
   <div
