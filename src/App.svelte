@@ -373,27 +373,22 @@
           {/if}
         </div>
 
-        <!-- Bottom P2P, Personalization & Security Controls -->
+        <!-- Bottom Sync, Personalization & Security Controls -->
         <div class="space-y-2 border-t border-subtle pt-3.5">
-          <div class="glass-card !p-3">
-            <div class="mb-2 flex items-center justify-between">
-              <span class="text-[11px] font-semibold text-theme">Red P2P QUIC</span>
-              <span class="accent-chip rounded-full px-2 py-0.5 text-[10px] font-medium">
-                {peerCount} {peerCount === 1 ? 'peer' : 'peers'}
-              </span>
-            </div>
-            <p class="mb-2.5 text-[11px] leading-snug text-faint">
-              Sincronización directa sin VPS ni servidores centrales.
-            </p>
-            <button
-              type="button"
-              class="btn-glass w-full !py-1.5 text-xs"
-              onclick={() => (showSyncModal = true)}
-            >
+          <button
+            type="button"
+            class="btn-glass flex w-full items-center justify-between !px-3 !py-2.5 text-xs"
+            onclick={() => (showSyncModal = true)}
+            title="Sincronizar o vincular dispositivos por código QR"
+          >
+            <span class="flex items-center gap-2 font-medium text-theme">
               <Icons name="sync" size={14} className="text-accent" />
-              <span>Sync P2P / QR</span>
-            </button>
-          </div>
+              <span>Sincronizar</span>
+            </span>
+            <span class="accent-chip rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums">
+              {peerCount > 0 ? `${peerCount} disp.` : 'QR'}
+            </span>
+          </button>
 
           <div class="grid grid-cols-2 gap-1.5">
             <button
@@ -416,7 +411,7 @@
               <span>Ajustes</span>
               {#if hasUpdateDot}
                 <span
-                  class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
+                  class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--accent)]"
                   title="Actualización disponible"
                 ></span>
               {/if}
@@ -458,47 +453,53 @@
               </div>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
-                class="btn-glass flex h-11 w-11 items-center justify-center !p-0"
+                class="btn-glass flex h-10 items-center gap-1.5 !px-3 text-xs font-semibold"
+                onclick={() => (showSyncModal = true)}
+                title="Sincronizar o vincular dispositivos"
+                aria-label="Sincronizar dispositivos"
+              >
+                <Icons name="sync" size={15} className="text-accent" />
+                <span>Sync</span>
+                {#if peerCount > 0}
+                  <span class="accent-chip rounded-full px-1.5 py-0.2 text-[10px] tabular-nums">
+                    {peerCount}
+                  </span>
+                {/if}
+              </button>
+              <button
+                type="button"
+                class="btn-glass flex h-10 w-10 items-center justify-center !p-0"
                 onclick={() => (showThemeStudio = true)}
                 title="Estudio de Personalización"
                 aria-label="Estudio de Personalización"
               >
-                <Icons name="palette" size={18} className="text-accent" />
+                <Icons name="palette" size={17} className="text-accent" />
               </button>
               <button
                 type="button"
-                class="btn-glass relative flex h-11 w-11 items-center justify-center !p-0"
+                class="btn-glass relative flex h-10 w-10 items-center justify-center !p-0"
                 onclick={() => openSettings('updates')}
                 title="Configuración y etiquetas"
                 aria-label="Configuración y etiquetas"
               >
-                <Icons name="settings" size={18} className="text-accent" />
+                <Icons name="settings" size={17} className="text-accent" />
                 {#if hasUpdateDot}
                   <span
-                    class="absolute top-2 right-2 h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
+                    class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--accent)]"
                   ></span>
                 {/if}
               </button>
               <button
                 type="button"
-                class="btn-glass flex h-11 w-11 items-center justify-center !p-0"
-                onclick={() => (showSyncModal = true)}
-                title="Sincronización P2P"
-                aria-label="Sincronización P2P"
-              >
-                <Icons name="sync" size={18} className="text-accent" />
-              </button>
-              <button
-                type="button"
-                class="btn-glass flex h-11 w-11 items-center justify-center !p-0"
+                class="btn-glass flex h-10 w-10 items-center justify-center !p-0"
                 onclick={handleLock}
                 title="Bloquear bóveda"
                 aria-label="Bloquear bóveda"
               >
-                <Icons name="lock" size={18} />
+                <Icons name="lock" size={17} />
               </button>
             </div>
           </div>
@@ -534,31 +535,6 @@
             </div>
 
             <div class="flex shrink-0 items-center gap-2">
-              <!-- Desktop-only quick studio & settings buttons (mobile uses Row 1) -->
-              <button
-                type="button"
-                class="btn-glass hidden !p-2 {layoutCfg.sidebarPosition === 'hidden' ? '' : 'md:inline-flex'}"
-                onclick={() => (showThemeStudio = true)}
-                title="Estudio de Personalización (Ctrl+,)"
-                aria-label="Estudio de Personalización"
-              >
-                <Icons name="palette" size={15} className="text-accent" />
-              </button>
-              <button
-                type="button"
-                class="btn-glass relative hidden !p-2 {layoutCfg.sidebarPosition === 'hidden' ? '' : 'md:inline-flex'}"
-                onclick={() => openSettings('updates')}
-                title="Configuración, etiquetas y actualizaciones"
-                aria-label="Configuración, etiquetas y actualizaciones"
-              >
-                <Icons name="settings" size={15} className="text-accent" />
-                {#if hasUpdateDot}
-                  <span
-                    class="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_8px_var(--accent)]"
-                  ></span>
-                {/if}
-              </button>
-
               <button
                 type="button"
                 class="btn-primary !px-4 !py-2.5 text-sm md:!px-3.5 md:!py-2 md:text-[13px]"
