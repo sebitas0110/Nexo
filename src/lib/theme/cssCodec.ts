@@ -399,6 +399,11 @@ export function importThemeFromCss(cssText: string): ThemePreset {
     base.glass.backdropStyle = backdrop;
   }
 
+  const extraCss = safeCss
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/:root\s*\{[\s\S]*?\}/gi, '')
+    .trim();
+
   const id = `custom-${Date.now().toString(36)}`;
   return {
     id,
@@ -415,7 +420,7 @@ export function importThemeFromCss(cssText: string): ThemePreset {
       layout: base.layout,
       typography: base.typography,
       dynamic: base.dynamic,
-      customCss: '',
+      customCss: extraCss,
     },
   };
 }

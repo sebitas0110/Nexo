@@ -38,6 +38,8 @@
   let showSaveBox = $state(false);
   let newThemeName = $state('');
   let newThemeAbout = $state('');
+  let showCustomGuide = $state(true);
+  let copiedStarterCss = $state(false);
 
   // Code / Import state
   let importCssText = $state('');
@@ -46,6 +48,7 @@
 
   let cfg = $derived(themeEngine.config);
   let allPresets = $derived(themeEngine.allPresets);
+  let userPresetsCount = $derived(themeEngine.userPresets.length);
 
   let filteredPresets = $derived.by(() => {
     if (categoryFilter === 'all') return allPresets;
@@ -92,6 +95,57 @@
     { key: 'hover', label: 'Tarjetas (hover)', hint: '--hover' },
     { key: 'popup', label: 'Modales y menús', hint: '--popup' },
   ];
+
+  const STARTER_THEME_CSS = `/*
+ * @name Mi Tema Esmeralda
+ * @author Tu Nombre
+ * @layout glass
+ * @about Mi primer tema personalizado para Nexo.
+ */
+
+:root {
+  --bg-top: #102826;
+  --bg-bottom: #081214;
+  --bg-glow: #34D399;
+  --accent: #34D399;
+  --accent-2: #6EE7B7;
+  --ink: #061A14;
+  --text: #F0FDF9;
+  --muted: #A7CFC4;
+  --faint: #6A948A;
+  --panel: #0F2022;
+  --panel-border: #3B7A6E;
+  --raised: #162D2F;
+  --hover: #1F3D40;
+  --popup: #112426;
+
+  --liquid-glass: on;
+  --glass-material: crystal;
+  --backdrop-style: orbs;
+  --blur: 28px;
+  --glass-opacity: 0.52;
+  --surface-opacity: 0.42;
+  --panel-radius: 26px;
+  --card-radius: 20px;
+  --button-radius: 24px;
+  --input-radius: 24px;
+}`;
+
+  async function copyStarterTemplate() {
+    await navigator.clipboard.writeText(STARTER_THEME_CSS);
+    copiedStarterCss = true;
+    notify('Plantilla base .css copiada al portapapeles');
+    setTimeout(() => {
+      copiedStarterCss = false;
+    }, 2000);
+  }
+
+  function openStarterInCodeTab() {
+    importCssText = STARTER_THEME_CSS;
+    codeError = '';
+    codeFeedback = 'Plantilla cargada abajo. Edita los colores y pulsa «Importar y aplicar tema CSS».';
+    activeTab = 'code';
+  }
 
   function notify(msg: string) {
     onNotify?.(msg);
@@ -523,16 +577,158 @@
                   : 'glass-pill text-muted hover:text-theme'}"
                 onclick={() => (categoryFilter = cat.id)}
               >
-                {cat.label}
+                {cat.id === 'custom' && userPresetsCount > 0
+                  ? `${cat.label} (${userPresetsCount})`
+                  : cat.label}
               </button>
             {/each}
           </div>
 
+          <!-- Interactive Theme Creation Guide inside "Mis temas" -->
+          {#if categoryFilter === 'custom'}
+            <section class="glass-card space-y-3 !p-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex min-w-0 items-center gap-2">
+                  <span class="accent-chip flex h-7 w-7 shrink-0 items-center justify-center rounded-lg">
+                    <Icons name="wand" size={14} />
+                  </span>
+                  <div class="min-w-0">
+                    <h3 class="truncate text-xs font-bold text-theme">
+                      Cómo crear tus propios temas
+                    </h3>
+                    <p class="truncate text-[10px] text-faint">
+                      2 formas: editor visual paso a paso o plantilla .css
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold transition-colors glass-pill text-accent hover:text-theme"
+                  onclick={() => (showCustomGuide = !showCustomGuide)}
+                >
+                  {showCustomGuide ? 'Ocultar guía' : 'Ver guía'}
+                </button>
+              </div>
+
+              {#if showCustomGuide}
+                <div class="space-y-3 border-t border-subtle pt-3 text-[11px] leading-relaxed text-muted">
+                  <!-- Method 1: Visual Studio -->
+                  <div class="space-y-2">
+                    <div class="text-[10px] font-bold tracking-wider text-accent uppercase">
+                      Opción 1 · Desde el editor visual (sin código)
+                    </div>
+
+                    <ol class="space-y-2">
+                      <li class="flex items-start justify-between gap-2 rounded-xl border border-subtle bg-subtle px-2.5 py-2">
+                        <div>
+                          <strong class="text-theme">1. Paleta y contraste:</strong> elige cualquier tema como base y cambia acentos o los 14 colores (si <code class="text-accent">--bg-top</code> es claro, Nexo activa el modo claro solo).
+                        </div>
+                        <button
+                          type="button"
+                          class="btn-glass shrink-0 !px-2.5 !py-1 text-[10px]"
+                          onclick={() => (activeTab = 'colors')}
+                        >
+                          Colores
+                        </button>
+                      </li>
+
+                      <li class="flex items-start justify-between gap-2 rounded-xl border border-subtle bg-subtle px-2.5 py-2">
+                        <div>
+                          <strong class="text-theme">2. Vidrio Líquido y fondo:</strong> activa o apaga el cristal, elige acabado (<em>Regular, Claro, Acrílico, Prismático</em>) o sube una imagen de fondo.
+                        </div>
+                        <button
+                          type="button"
+                          class="btn-glass shrink-0 !px-2.5 !py-1 text-[10px]"
+                          onclick={() => (activeTab = 'glass')}
+                        >
+                          Cristal
+                        </button>
+                      </li>
+
+                      <li class="flex items-start justify-between gap-2 rounded-xl border border-subtle bg-subtle px-2.5 py-2">
+                        <div>
+                          <strong class="text-theme">3. Formas y diseño:</strong> ajusta cápsulas, esquinas, barra lateral, vista de tarjetas/líneas y tipografías.
+                        </div>
+                        <div class="flex shrink-0 flex-col gap-1">
+                          <button
+                            type="button"
+                            class="btn-glass !px-2.5 !py-1 text-[10px]"
+                            onclick={() => (activeTab = 'shapes')}
+                          >
+                            Formas
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-glass !px-2.5 !py-1 text-[10px]"
+                            onclick={() => (activeTab = 'layout')}
+                          >
+                            Diseño
+                          </button>
+                        </div>
+                      </li>
+
+                      <li class="flex items-center justify-between gap-2 rounded-xl border border-subtle bg-subtle px-2.5 py-2">
+                        <div>
+                          <strong class="text-theme">4. Guardar en tu galería:</strong> ponle nombre para conservarlo en <em>Mis temas</em> o exportarlo.
+                        </div>
+                        <button
+                          type="button"
+                          class="btn-primary shrink-0 !px-2.5 !py-1 text-[10px]"
+                          onclick={() => (showSaveBox = true)}
+                        >
+                          Guardar
+                        </button>
+                      </li>
+                    </ol>
+                  </div>
+
+                  <!-- Method 2: CSS Template -->
+                  <div class="space-y-2 border-t border-subtle pt-2.5">
+                    <div class="text-[10px] font-bold tracking-wider text-accent uppercase">
+                      Opción 2 · Con código .css (compatible con Mystify)
+                    </div>
+                    <p class="text-[11px] text-muted">
+                      Usa los comentarios <code class="text-theme">@name</code>, <code class="text-theme">@author</code> y <code class="text-theme">@about</code> junto con variables en <code class="text-theme">:root</code> (y reglas CSS extra opcionales al final):
+                    </p>
+
+                    <pre class="max-h-36 overflow-auto rounded-xl border border-subtle bg-black/30 p-2.5 font-mono text-[10px] leading-snug text-theme">{STARTER_THEME_CSS}</pre>
+
+                    <div class="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        class="btn-glass !py-1.5 text-[11px]"
+                        onclick={copyStarterTemplate}
+                      >
+                        <Icons name={copiedStarterCss ? 'check' : 'copy'} size={12} className="text-accent" />
+                        <span>{copiedStarterCss ? 'Plantilla copiada' : 'Copiar plantilla'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-primary !py-1.5 text-[11px]"
+                        onclick={openStarterInCodeTab}
+                      >
+                        <Icons name="code" size={12} />
+                        <span>Editar e importar</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              {/if}
+            </section>
+          {/if}
+
           <!-- Theme Preview Cards Grid -->
           {#if filteredPresets.length === 0}
-            <div class="glass-card py-8 text-center text-xs text-muted">
-              Aún no has guardado temas personalizados. Ajusta cualquier parámetro y pulsa
-              <strong>Guardar tema actual</strong>.
+            <div class="glass-card py-5 text-center text-xs text-muted">
+              Aún no tienes temas guardados aquí. Sigue los pasos de arriba o pulsa
+              <button
+                type="button"
+                class="font-semibold text-accent hover:underline"
+                onclick={() => (showSaveBox = true)}
+              >
+                Guardar tema actual
+              </button>
+              para estrenar tu galería.
             </div>
           {:else}
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
