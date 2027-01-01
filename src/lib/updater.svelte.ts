@@ -1,6 +1,6 @@
 import { formatRelativeTime } from './utils';
 
-export const CURRENT_VERSION = '0.2.3';
+export const CURRENT_VERSION = '0.3.0';
 const REPO_LATEST_API = 'https://api.github.com/repos/sebitas0110/Nexo/releases/latest';
 const REPO_ALL_API = 'https://api.github.com/repos/sebitas0110/Nexo/releases?per_page=8';
 export const REPO_RELEASES_URL = 'https://github.com/sebitas0110/Nexo/releases';
