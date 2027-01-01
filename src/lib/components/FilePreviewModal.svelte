@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { api } from '../api';
   import type { VaultEntry, VaultFile } from '../types';
   import { formatBytes } from '../updater.svelte';
@@ -50,11 +51,14 @@
   );
   let isPdf = $derived(file.mime_type === 'application/pdf' || /\.pdf$/i.test(file.name));
 
+  let activePdfUrl: string | null = null;
+
   function revokePdfUrl() {
-    if (previewPdfBlobUrl) {
-      URL.revokeObjectURL(previewPdfBlobUrl);
-      previewPdfBlobUrl = null;
+    if (activePdfUrl) {
+      URL.revokeObjectURL(activePdfUrl);
+      activePdfUrl = null;
     }
+    previewPdfBlobUrl = null;
   }
 
   function handleKeydown(e: KeyboardEvent) {
@@ -81,7 +85,8 @@
         revokePdfUrl();
         const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
         const pdfBlob = new Blob([bytes], { type: 'application/pdf' });
-        previewPdfBlobUrl = URL.createObjectURL(pdfBlob);
+        activePdfUrl = URL.createObjectURL(pdfBlob);
+        previewPdfBlobUrl = activePdfUrl;
       }
       return b64;
     } catch (err) {
@@ -93,21 +98,25 @@
   }
 
   $effect(() => {
-    // Auto-preview lightweight images, text, and PDFs safely in memory when already cached locally
-    previewText = null;
-    previewDataUrl = null;
-    revokePdfUrl();
-    cachedBase64 = null;
-    previewError = '';
-    if (
-      file.has_local_blob &&
-      (isImage || isTextLike || (isPdf && !isAndroid)) &&
-      file.size_bytes <= 6 * 1024 * 1024
-    ) {
-      void loadDecryptedContent();
-    }
-    return () => {
+    // Track ONLY file identity and local cache state — never track preview output states
+    const currentId = file.id;
+    const hasLocal = file.has_local_blob;
+    const size = file.size_bytes;
+    const autoLoad = isImage || isTextLike || (isPdf && !isAndroid);
+
+    untrack(() => {
+      previewText = null;
+      previewDataUrl = null;
       revokePdfUrl();
+      cachedBase64 = null;
+      previewError = '';
+      if (currentId && hasLocal && autoLoad && size <= 6 * 1024 * 1024) {
+        void loadDecryptedContent();
+      }
+    });
+
+    return () => {
+      untrack(() => revokePdfUrl());
     };
   });
 
