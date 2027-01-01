@@ -64,6 +64,7 @@
   let driveBusy = $state(false);
   let driveFeedback = $state('');
   let driveError = $state('');
+  let showDriveGuide = $state(false);
 
   $effect(() => {
     activeTab = initialTab;
@@ -835,10 +836,100 @@
           {/if}
         </section>
 
+        <!-- Collapsible Step-by-Step Google Drive Tutorial (closed by default) -->
+        <section class="glass-card space-y-3 !p-3.5">
+          <button
+            type="button"
+            class="flex w-full cursor-pointer items-center justify-between gap-2 text-left"
+            aria-expanded={showDriveGuide}
+            onclick={() => (showDriveGuide = !showDriveGuide)}
+          >
+            <div class="flex min-w-0 items-center gap-2">
+              <span class="accent-chip flex h-7 w-7 shrink-0 items-center justify-center rounded-lg">
+                <Icons name="cloud" size={14} />
+              </span>
+              <div class="min-w-0">
+                <div class="truncate text-xs font-bold text-theme">
+                  Cómo conectar Google Drive paso a paso
+                </div>
+                <div class="truncate text-[10px] text-faint">
+                  Pulsa para ver el instructivo con permiso mínimo drive.appdata
+                </div>
+              </div>
+            </div>
+            <span class="glass-pill shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold text-accent">
+              {showDriveGuide ? 'Ocultar guía' : 'Ver guía'}
+            </span>
+          </button>
+
+          {#if showDriveGuide}
+            <div class="space-y-3 border-t border-subtle pt-3 text-[11px] leading-relaxed text-muted">
+              <div class="space-y-1.5">
+                <div class="text-[10px] font-bold tracking-wider text-accent uppercase">
+                  Opción A · Prueba rápida (2 min con OAuth Playground)
+                </div>
+                <ol class="list-decimal space-y-1 pl-4">
+                  <li>
+                    Abre
+                    <button
+                      type="button"
+                      class="font-semibold text-accent hover:underline"
+                      onclick={() => onOpenUrl('https://developers.google.com/oauthplayground/')}
+                    >
+                      Google OAuth 2.0 Playground
+                    </button>.
+                  </li>
+                  <li>
+                    En <em>Step 1</em> busca <strong>Drive API v3</strong> y marca <strong>únicamente</strong>
+                    <code class="text-theme">https://www.googleapis.com/auth/drive.appdata</code>.
+                  </li>
+                  <li>
+                    Pulsa <strong>Authorize APIs</strong>, inicia sesión y luego pulsa
+                    <strong>Exchange authorization code for tokens</strong>.
+                  </li>
+                  <li>
+                    Copia el <strong>Access token</strong> (<code class="text-theme">ya29...</code>), pégalo abajo y pulsa
+                    <strong>Probar conexión</strong>. <em>(Este token de prueba dura ~1 hora).</em>
+                  </li>
+                </ol>
+              </div>
+
+              <div class="space-y-1.5 border-t border-subtle pt-2.5">
+                <div class="text-[10px] font-bold tracking-wider text-accent uppercase">
+                  Opción B · Conexión permanente (renovación automática)
+                </div>
+                <ol class="list-decimal space-y-1 pl-4">
+                  <li>
+                    Abre
+                    <button
+                      type="button"
+                      class="font-semibold text-accent hover:underline"
+                      onclick={() =>
+                        onOpenUrl('https://console.cloud.google.com/apis/library/drive.googleapis.com')}
+                    >
+                      Google Cloud Console
+                    </button>, crea un proyecto y habilita <strong>Google Drive API</strong>.
+                  </li>
+                  <li>
+                    En <em>Credenciales</em>, crea un <strong>ID de cliente OAuth 2.0</strong> (Web) con URI de redirección
+                    <code class="text-theme">https://developers.google.com/oauthplayground</code>.
+                  </li>
+                  <li>
+                    En OAuth Playground abre el engranaje (⚙), marca <em>Use your own OAuth credentials</em>, ingresa tu <strong>Client ID</strong> y <strong>Client Secret</strong> y autoriza solo <code class="text-theme">drive.appdata</code>.
+                  </li>
+                  <li>
+                    Pega abajo el <strong>Refresh Token</strong> (<code class="text-theme">1//0...</code>), <strong>Client ID</strong> y <strong>Client Secret</strong> para que Nexo renueve el acceso automáticamente.
+                  </li>
+                </ol>
+              </div>
+            </div>
+          {/if}
+        </section>
+
         {#if driveCfg.enabled}
           <section class="glass-card space-y-3 !p-4">
             <div class="text-[11px] font-bold tracking-wider text-faint uppercase">
-              Credenciales OAuth (`drive.appdata` · cifradas en bóveda)
+              Credenciales OAuth (drive.appdata · cifradas en bóveda)
             </div>
 
             <div>
@@ -855,7 +946,7 @@
 
             <div>
               <label for="drv-token" class="mb-1 block text-[11px] font-medium text-muted">
-                Access Token OAuth (scope <code class="text-accent">https://www.googleapis.com/auth/drive.appdata</code>)
+                Access Token OAuth (scope <code class="text-accent">drive.appdata</code>)
               </label>
               <input
                 id="drv-token"
@@ -869,7 +960,7 @@
             <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
                 <label for="drv-refresh" class="mb-1 block text-[11px] font-medium text-muted">
-                  Refresh Token <span class="text-faint">(opcional)</span>
+                  Refresh Token <span class="text-faint">(permanente)</span>
                 </label>
                 <input
                   id="drv-refresh"
@@ -890,6 +981,19 @@
                   placeholder="xxxx.apps.googleusercontent.com"
                 />
               </div>
+            </div>
+
+            <div>
+              <label for="drv-csec" class="mb-1 block text-[11px] font-medium text-muted">
+                OAuth Client Secret <span class="text-faint">(opcional · solo para renovación automática)</span>
+              </label>
+              <input
+                id="drv-csec"
+                type="password"
+                class="glass-input !py-2 font-mono text-xs"
+                bind:value={driveCfg.client_secret}
+                placeholder="GOCSPX-..."
+              />
             </div>
           </section>
         {/if}
