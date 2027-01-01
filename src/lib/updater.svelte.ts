@@ -9,7 +9,7 @@ declare global {
   }
 }
 
-export const CURRENT_VERSION = '0.3.0';
+export const CURRENT_VERSION = '0.3.1';
 const REPO_LATEST_API = 'https://api.github.com/repos/sebitas0110/Nexo/releases/latest';
 const REPO_ALL_API = 'https://api.github.com/repos/sebitas0110/Nexo/releases?per_page=8';
 export const REPO_RELEASES_URL = 'https://github.com/sebitas0110/Nexo/releases';
@@ -471,8 +471,8 @@ class UpdateManager {
   triggerPreviewAlert(): void {
     const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
     const preview: UpdateInfo = {
-      latestVersion: '0.3.1',
-      releaseName: 'Nexo v0.3.1 (Vista previa)',
+      latestVersion: '0.3.2',
+      releaseName: 'Nexo v0.3.2 (Vista previa)',
       publishedAt: new Date().toISOString(),
       notes:
         'Pulsa «Actualizar ahora» para ver la descarga en tiempo real con barra de progreso directamente dentro de Nexo.',
