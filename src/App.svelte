@@ -65,6 +65,7 @@
   let updateDownloaded = $derived(updateManager.installDownloaded);
   let updateTotal = $derived(updateManager.installTotal);
   let updateMessage = $derived(updateManager.installMessage);
+  let updateError = $derived(updateManager.installError);
 
   let favoriteCount = $derived(entries.filter((e) => e.favorite).length);
 
@@ -724,6 +725,20 @@
                     <span class="text-accent font-semibold">{updatePercent}%</span>
                   </div>
                 {/if}
+              </div>
+            {/if}
+
+            {#if updateError}
+              <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-400/35 bg-rose-500/12 px-3 py-2 text-[11px] text-rose-300">
+                <span class="min-w-0 flex-1">{updateError}</span>
+                <button
+                  type="button"
+                  class="btn-glass !px-2.5 !py-1 text-[11px]"
+                  onclick={() => updateInfo && openExternalUrl(updateInfo.downloadUrl)}
+                >
+                  <span>Descargar directo</span>
+                  <Icons name="external" size={11} />
+                </button>
               </div>
             {/if}
           </div>

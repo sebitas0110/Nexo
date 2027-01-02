@@ -138,6 +138,14 @@ jobs:
           cp src-tauri/android-updater/MainActivity.kt "$MAIN_ACT"
           mkdir -p src-tauri/gen/android/app/src/main/res/xml
           cp src-tauri/android-updater/nexo_update_paths.xml src-tauri/gen/android/app/src/main/res/xml/nexo_update_paths.xml
+          cat <<'PROGUARD' >> src-tauri/gen/android/app/proguard-rules.pro
+
+          # Preserve Nexo in-app APK PackageInstaller bridge & BroadcastReceiver under R8
+          -keep class dev.nexo.vault.** { *; }
+          -keepclassmembers class * {
+              @android.webkit.JavascriptInterface <methods>;
+          }
+          PROGUARD
           python3 - <<'PY'
           from pathlib import Path
           manifest_path = Path("src-tauri/gen/android/app/src/main/AndroidManifest.xml")
@@ -145,9 +153,9 @@ jobs:
           perm = '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
           if perm not in xml:
               xml = xml.replace("<application", f"    {perm}\n    <application", 1)
-          provider = (
+          components = (
               '        <provider\n'
-              '            android:name="androidx.core.content.FileProvider"\n'
+              '            android:name=".NexoUpdateFileProvider"\n'
               '            android:authorities="${applicationId}.nexo.fileprovider"\n'
               '            android:exported="false"\n'
               '            android:grantUriPermissions="true">\n'
@@ -155,9 +163,16 @@ jobs:
               '                android:name="android.support.FILE_PROVIDER_PATHS"\n'
               '                android:resource="@xml/nexo_update_paths" />\n'
               '        </provider>\n'
+              '        <receiver\n'
+              '            android:name=".NexoInstallReceiver"\n'
+              '            android:exported="false">\n'
+              '            <intent-filter>\n'
+              '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />\n'
+              '            </intent-filter>\n'
+              '        </receiver>\n'
           )
-          if "nexo.fileprovider" not in xml:
-              xml = xml.replace("</application>", f"{provider}    </application>", 1)
+          if "NexoInstallReceiver" not in xml:
+              xml = xml.replace("</application>", f"{components}    </application>", 1)
           manifest_path.write_text(xml, encoding="utf-8")
           PY
 
@@ -184,9 +199,14 @@ jobs:
           ZIPALIGN="$ANDROID_HOME/build-tools/35.0.0/zipalign"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           "$ZIPALIGN" -p -f 4 "$UNSIGNED_APK" release-artifacts/aligned.apk
-          "$APKSIGNER" sign --ks nexo.keystore --ks-key-alias "$KEY_ALIAS" \
+          "$APKSIGNER" sign \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --ks nexo.keystore --ks-key-alias "$KEY_ALIAS" \
             --ks-pass "pass:$KEY_PASS" --key-pass "pass:$KEY_PASS" \
             --out release-artifacts/Nexo-android-arm64.apk release-artifacts/aligned.apk
+          "$APKSIGNER" verify --verbose release-artifacts/Nexo-android-arm64.apk
           rm -f release-artifacts/aligned.apk nexo.keystore
 
       - name: Upload Android APK

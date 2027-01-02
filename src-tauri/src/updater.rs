@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -68,14 +69,115 @@ fn resolve_updates_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
+/// Validates that a downloaded `.apk` is a complete, non-truncated ZIP/APK archive
+/// (checks `PK\x03\x04` local header and `PK\x05\x06` End-of-Central-Directory record).
+fn verify_apk_archive(path: &Path, expected_size: Option<u64>) -> Result<u64, String> {
+    let mut f = std::fs::File::open(path)
+        .map_err(|e| format!("No se pudo abrir el APK descargado: {e}"))?;
+    let len = f
+        .metadata()
+        .map_err(|e| format!("No se pudo leer el tamaño del APK: {e}"))?
+        .len();
+
+    if len < 1024 {
+        return Err("El archivo APK descargado es demasiado pequeño o está vacío".into());
+    }
+
+    if let Some(exp) = expected_size {
+        if exp > 0 && len != exp {
+            return Err(format!(
+                "El tamaño del APK descargado no coincide ({len} de {exp} bytes)"
+            ));
+        }
+    }
+
+    let mut header = [0u8; 4];
+    f.read_exact(&mut header)
+        .map_err(|_| "No se pudo verificar la cabecera del APK".to_string())?;
+    if header != [0x50, 0x4B, 0x03, 0x04] {
+        return Err("El paquete descargado no es un archivo APK válido".into());
+    }
+
+    let tail_len = len.min(65_557) as usize;
+    f.seek(SeekFrom::End(-(tail_len as i64)))
+        .map_err(|_| "No se pudo verificar el cierre del paquete APK".to_string())?;
+    let mut tail = vec![0u8; tail_len];
+    f.read_exact(&mut tail)
+        .map_err(|_| "Lectura incompleta al validar el cierre del APK".to_string())?;
+
+    let has_eocd = tail
+        .windows(4)
+        .rev()
+        .any(|w| w == [0x50, 0x4B, 0x05, 0x06]);
+    if !has_eocd {
+        return Err(
+            "La descarga del APK quedó truncada antes de completarse. Intenta de nuevo.".into(),
+        );
+    }
+
+    Ok(len)
+}
+
+fn cleanup_stale_updates(updates_dir: &Path, keep_file_name: &str) {
+    if let Ok(entries) = std::fs::read_dir(updates_dir) {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            if name.to_string_lossy() != keep_file_name {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn install_app_update(
     download_url: String,
     version: String,
+    expected_size: Option<u64>,
     app: AppHandle,
 ) -> Result<InstallUpdateOutcome, String> {
     if !download_url.starts_with(ALLOWED_RELEASE_PREFIX) {
         return Err("URL de actualización no autorizada".into());
+    }
+
+    let safe_ver = sanitize_version(&version);
+    let ext = if cfg!(target_os = "android") {
+        "apk"
+    } else if cfg!(target_os = "windows") {
+        "exe"
+    } else {
+        "bin"
+    };
+
+    let updates_dir = resolve_updates_dir(&app)?;
+    let target_filename = format!("Nexo-update-{safe_ver}.{ext}");
+    let target_path = updates_dir.join(&target_filename);
+    let part_path = updates_dir.join(format!("Nexo-update-{safe_ver}.{ext}.part"));
+
+    // Clean up older version update packages so cache never accumulates
+    cleanup_stale_updates(&updates_dir, &target_filename);
+
+    // On Android, if this exact version APK was already downloaded & passes full ZIP/EOCD
+    // integrity checks (e.g. right before granting unknown-sources permission), reuse it immediately!
+    #[cfg(target_os = "android")]
+    if target_path.exists() {
+        if let Ok(valid_len) = verify_apk_archive(&target_path, expected_size) {
+            emit_progress(
+                &app,
+                "ready",
+                100,
+                valid_len,
+                valid_len,
+                "Paquete verificado en caché. Abriendo instalador de Android...",
+            );
+            return Ok(InstallUpdateOutcome {
+                action: "android_install".into(),
+                file_path: target_path.to_string_lossy().to_string(),
+                message: "Paquete verificado y listo para instalar en Android".into(),
+            });
+        } else {
+            let _ = std::fs::remove_file(&target_path);
+        }
     }
 
     // Build a self-contained rustls ClientConfig backed by ring + Mozilla webpki-roots.
@@ -94,25 +196,12 @@ pub async fn install_app_update(
         .with_no_client_auth();
     tls_config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
 
-    let safe_ver = sanitize_version(&version);
-    let ext = if cfg!(target_os = "android") {
-        "apk"
-    } else if cfg!(target_os = "windows") {
-        "exe"
-    } else {
-        "bin"
-    };
-
-    let updates_dir = resolve_updates_dir(&app)?;
-    let target_path = updates_dir.join(format!("Nexo-update-{safe_ver}.{ext}"));
-    let part_path = updates_dir.join(format!("Nexo-update-{safe_ver}.{ext}.part"));
-
     emit_progress(
         &app,
         "downloading",
         0,
         0,
-        0,
+        expected_size.unwrap_or(0),
         format!("Conectando con GitHub para v{safe_ver}..."),
     );
 
@@ -136,7 +225,11 @@ pub async fn install_app_update(
         ));
     }
 
-    let total = response.content_length().unwrap_or(0);
+    let total = response
+        .content_length()
+        .filter(|&len| len > 0)
+        .or(expected_size.filter(|&len| len > 0))
+        .unwrap_or(0);
     let mut file = tokio::fs::File::create(&part_path)
         .await
         .map_err(|e| format!("No se pudo crear el archivo temporal: {e}"))?;
@@ -183,6 +276,20 @@ pub async fn install_app_update(
     if downloaded == 0 {
         let _ = tokio::fs::remove_file(&part_path).await;
         return Err("El paquete descargado está vacío".into());
+    }
+
+    if total > 0 && downloaded != total {
+        let _ = tokio::fs::remove_file(&part_path).await;
+        return Err(format!(
+            "La descarga se interrumpió antes de terminar ({downloaded} de {total} bytes)"
+        ));
+    }
+
+    if cfg!(target_os = "android") {
+        if let Err(err) = verify_apk_archive(&part_path, Some(downloaded)) {
+            let _ = tokio::fs::remove_file(&part_path).await;
+            return Err(err);
+        }
     }
 
     let _ = tokio::fs::remove_file(&target_path).await;

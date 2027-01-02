@@ -3,6 +3,7 @@
     CURRENT_VERSION,
     REPO_RELEASES_URL,
     formatBytes,
+    getAndroidPackageDiagnostic,
     getPlatformLabel,
     updateManager,
   } from '../updater.svelte';
@@ -118,6 +119,7 @@
   }
 
   let prefs = $derived(updateManager.prefs);
+  const androidDiag = getAndroidPackageDiagnostic();
   let status = $derived(updateManager.status);
   let info = $derived(updateManager.updateInfo);
   let errorMsg = $derived(updateManager.errorMessage);
@@ -348,6 +350,12 @@
                 Versión instalada: <strong class="font-mono text-muted">v{CURRENT_VERSION}</strong>
                 · {platformLabel}
               </p>
+              {#if androidDiag && androidDiag.certSha1}
+                <p class="text-[11px] text-faint">
+                  Firma APK activa: <span class="font-mono text-muted">{androidDiag.certSha1.slice(0, 8)}…{androidDiag.certSha1.slice(-4)}</span>
+                  (build {androidDiag.versionCode})
+                </p>
+              {/if}
               <p class="text-[11px] text-faint">
                 Última comprobación: <span class="text-muted">{lastCheckedLabel}</span>
               </p>
@@ -436,9 +444,21 @@
               {/if}
 
               {#if installError}
-                <div class="flex items-start gap-2 rounded-xl border border-rose-400/35 bg-rose-500/12 px-3 py-2 text-[11px] text-rose-300">
-                  <Icons name="alert" size={13} className="mt-0.5 shrink-0" />
-                  <span>{installError}</span>
+                <div class="space-y-2 rounded-xl border border-rose-400/35 bg-rose-500/12 px-3 py-2.5 text-[11px] text-rose-300">
+                  <div class="flex items-start gap-2">
+                    <Icons name="alert" size={13} className="mt-0.5 shrink-0" />
+                    <span>{installError}</span>
+                  </div>
+                  <div class="flex justify-end">
+                    <button
+                      type="button"
+                      class="btn-glass !px-2.5 !py-1 text-[11px]"
+                      onclick={() => info && onOpenUrl(info.downloadUrl)}
+                    >
+                      <span>Descargar paquete directo</span>
+                      <Icons name="external" size={11} />
+                    </button>
+                  </div>
                 </div>
               {/if}
 

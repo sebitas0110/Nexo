@@ -16,8 +16,10 @@
   let updateInfo = $derived(updateManager.updateInfo);
   let showUpdateBanner = $derived(updateManager.showBanner);
   let updateInstalling = $derived(updateManager.installing);
+  let updateStage = $derived(updateManager.installStage);
   let updatePercent = $derived(updateManager.installPercent);
   let updateMessage = $derived(updateManager.installMessage);
+  let updateError = $derived(updateManager.installError);
 
   let mode = $state<'normal' | 'bootstrap'>('normal');
   let password = $state('');
@@ -105,7 +107,7 @@
           <div class="flex min-w-0 items-center gap-2">
             <Icons name={updateInstalling ? 'sync' : 'bell'} size={14} className="text-accent {updateInstalling ? 'animate-spin' : ''}" />
             <span class="truncate text-muted">
-              {#if updateInstalling}
+              {#if updateInstalling || updateStage === 'ready' || updateStage === 'done'}
                 {updateMessage}
               {:else}
                 Nueva versión <strong class="text-theme">v{updateInfo.latestVersion}</strong>
@@ -139,6 +141,18 @@
               class="h-full rounded-full bg-[var(--accent)] transition-all duration-200"
               style="width: {updatePercent}%;"
             ></div>
+          </div>
+        {/if}
+        {#if updateError}
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-400/35 bg-rose-500/12 px-2.5 py-1.5 text-[11px] text-rose-300">
+            <span class="min-w-0 flex-1">{updateError}</span>
+            <button
+              type="button"
+              class="shrink-0 font-semibold text-accent underline"
+              onclick={() => updateInfo && onOpenUrl(updateInfo.downloadUrl)}
+            >
+              Descargar APK
+            </button>
           </div>
         {/if}
       </div>

@@ -5,7 +5,33 @@ declare global {
   interface Window {
     NexoAndroidUpdater?: {
       installApk: (filePath: string) => string;
+      getInstalledPackageInfo?: () => string;
     };
+  }
+}
+
+export interface AndroidPackageDiagnostic {
+  packageName: string;
+  versionName: string;
+  versionCode: number;
+  certSha1: string;
+}
+
+export function getAndroidPackageDiagnostic(): AndroidPackageDiagnostic | null {
+  try {
+    const raw =
+      typeof window !== 'undefined' ? window.NexoAndroidUpdater?.getInstalledPackageInfo?.() : undefined;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AndroidPackageDiagnostic>;
+    if (!parsed.certSha1 && !parsed.versionCode) return null;
+    return {
+      packageName: String(parsed.packageName || 'dev.nexo.vault'),
+      versionName: String(parsed.versionName || ''),
+      versionCode: Number(parsed.versionCode || 0),
+      certSha1: String(parsed.certSha1 || ''),
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -239,10 +265,46 @@ class UpdateManager {
       })
       .catch(() => {});
 
+    const handleAndroidResult = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ status?: string; message?: string }>).detail;
+      if (!detail) return;
+      const st = String(detail.status || '');
+      const msg = String(detail.message || '');
+      if (st === 'staging' || st === 'pending_user_action') {
+        this.installError = '';
+        this.installStage = 'ready';
+        this.installPercent = 100;
+        this.installMessage = msg || 'Confirma «Actualizar» en el cuadro de Android.';
+      } else if (st === 'done') {
+        this.installError = '';
+        this.installStage = 'done';
+        this.installPercent = 100;
+        this.installing = false;
+        this.installMessage = msg || 'Actualización instalada.';
+        this.onAlertCallback?.('Actualización completada');
+      } else if (st === 'aborted') {
+        this.installing = false;
+        this.installStage = 'ready';
+        this.installMessage = msg || 'Instalación cancelada.';
+      } else if (st === 'conflict' || st === 'blocked' || st === 'error') {
+        this.installing = false;
+        this.installStage = 'error';
+        this.installError = msg || 'Android no pudo instalar el paquete APK.';
+        this.onAlertCallback?.('Android reportó un problema al instalar el APK');
+      }
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('nexo-android-install-result', handleAndroidResult);
+    }
+
     return () => {
       if (this.intervalId !== null) {
         clearInterval(this.intervalId);
         this.intervalId = null;
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('nexo-android-install-result', handleAndroidResult);
       }
       unlistenProgress?.();
       this.onAlertCallback = null;
@@ -386,7 +448,11 @@ class UpdateManager {
         return;
       }
 
-      const outcome = await api.installAppUpdate(info.downloadUrl, info.latestVersion);
+      const outcome = await api.installAppUpdate(
+        info.downloadUrl,
+        info.latestVersion,
+        info.assetSizeBytes
+      );
 
       if (outcome.action === 'restarting') {
         this.installStage = 'installing';
@@ -401,23 +467,32 @@ class UpdateManager {
           const res = bridge.installApk(outcome.file_path);
           if (res === 'ok') {
             this.installStage = 'ready';
+            this.installPercent = 100;
             this.installMessage =
-              'Descarga completada. Confirma «Actualizar» en el cuadro de Android para finalizar.';
-            this.onAlertCallback?.('Instalador de Android abierto');
+              'Preparando sesión del instalador de Android. Confirma «Actualizar» cuando aparezca.';
+            this.onAlertCallback?.('Abriendo instalador de Android...');
             return;
           }
           if (res === 'permission_required') {
             this.installStage = 'ready';
+            this.installPercent = 100;
             this.installMessage =
-              'Activa «Permitir desde esta fuente» para Nexo y vuelve a tocar Actualizar ahora.';
-            this.onAlertCallback?.('Se requiere permiso para instalar actualizaciones');
+              'Activa «Permitir desde esta fuente» y regresa a Nexo (la instalación continuará sola).';
+            this.onAlertCallback?.('Activa el permiso para instalar actualizaciones');
             return;
           }
           if (res && res.startsWith('error:')) {
-            this.installError = `Instalador nativo: ${res.slice(6)}`;
+            this.installStage = 'error';
+            this.installError = res.slice(6);
+            return;
+          }
+          if (res === 'missing') {
+            this.installStage = 'error';
+            this.installError = 'No se encontró el APK descargado en caché. Toca Actualizar de nuevo.';
+            return;
           }
         }
-        // Safe fallback if Android bridge unavailable or returned error
+        // Safe fallback if Android bridge unavailable
         this.installStage = 'ready';
         this.installMessage = 'Abriendo descarga directa del APK en el navegador...';
         fallbackOpenUrl?.(info.downloadUrl);

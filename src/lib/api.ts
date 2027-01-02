@@ -439,7 +439,11 @@ const previewApi = {
       previewUpdateListeners.delete(cb);
     };
   },
-  installAppUpdate: async (_downloadUrl: string, version: string): Promise<InstallUpdateOutcome> => {
+  installAppUpdate: async (
+    _downloadUrl: string,
+    version: string,
+    _expectedSize?: number | null
+  ): Promise<InstallUpdateOutcome> => {
     const total = 4_500_000;
     const emit = (p: UpdateProgressPayload) => {
       for (const listener of previewUpdateListeners) listener(p);
@@ -538,8 +542,12 @@ const tauriApi = {
     listen('vault-synced', () => cb()),
   onUpdateProgress: (cb: (p: UpdateProgressPayload) => void): Promise<UnlistenFn> =>
     listen<UpdateProgressPayload>('update-progress', (ev) => cb(ev.payload)),
-  installAppUpdate: (downloadUrl: string, version: string) =>
-    invoke<InstallUpdateOutcome>('install_app_update', { downloadUrl, version }),
+  installAppUpdate: (downloadUrl: string, version: string, expectedSize?: number | null) =>
+    invoke<InstallUpdateOutcome>('install_app_update', {
+      downloadUrl,
+      version,
+      expectedSize: typeof expectedSize === 'number' && expectedSize > 0 ? expectedSize : null,
+    }),
 };
 
 export const api = isWebPreview ? previewApi : tauriApi;
