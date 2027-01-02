@@ -119,9 +119,6 @@ object NexoUpdaterState {
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
           }
-          if (Build.VERSION.SDK_INT >= 34) {
-            setRequestUpdateOwnership(true)
-          }
         }
 
         sessionId = packageInstaller.createSession(params)
